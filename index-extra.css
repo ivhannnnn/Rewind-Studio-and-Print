@@ -1,0 +1,96 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   index-extra.css — Public Homepage additions
+   index.php loads dashboard_v12.css directly so the header, hero, portfolio,
+   features, reviews, and footer sections are visually IDENTICAL to
+   dashboard.php (same file, same rules). This file only adds the handful of
+   things the public homepage has that the logged-in dashboard doesn't:
+   the logout toast, the two-button hero layout, the outline button variant,
+   and the "Ready to Book?" CTA banner. Uses the same --gold/--radius/--blur
+   variables dashboard_v12.css already defines, so it matches exactly.
+═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Logout toast (shown briefly after logging out) ─────────────────────── */
+.logout-toast {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #ffffff;
+    backdrop-filter: var(--blur);
+    color: #000000;
+    border-bottom: 1px solid #000000;
+    padding: 12px 24px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-align: center;
+}
+
+/* ── Hero: homepage has two buttons (Explore Services / Book Now) where the
+   dashboard only has one, so it needs a row wrapper and a second (outline)
+   button style that dashboard_v12.css doesn't define. ────────────────────── */
+.hero-actions {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.hero-btn--outline {
+    background: #ffffff;
+    color: #000000;
+    border: 1.5px solid #000000;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+.hero-btn--outline:hover {
+    border-color: #000000;
+    color: #ffffff;
+    background: #000000;
+}
+
+/* ── CTA banner ("Ready to Book Your Session?") — homepage-only section,
+   styled to match the hero card right above it. ─────────────────────────── */
+.cta-banner {
+    padding: 90px 60px;
+    text-align: center;
+}
+
+.cta-content {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 55px 50px;
+    border-radius: var(--radius-lg);
+    background: #ffffff;
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid #000000;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    border-top: 2px solid #000000;
+}
+
+.cta-content h2 {
+    font-family: 'Poppins', serif;
+    font-size: clamp(1.5rem, 3vw, 2.2rem);
+    font-weight: 700;
+    color: #000000;
+    margin-bottom: 10px;
+}
+
+.cta-content p {
+    color: #000000;
+    font-size: 1rem;
+    margin-bottom: 30px;
+    line-height: 1.7;
+}
+
+.cta-actions {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+    .hero-actions { justify-content: center; }
+    .cta-banner   { padding: 60px 20px; }
+    .cta-content  { padding: 40px 24px; }
+}

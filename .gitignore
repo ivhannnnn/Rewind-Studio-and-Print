@@ -1,0 +1,14 @@
+# Sensitive — never commit these
+db.php
+config.php
+uploads/receipts/*
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+google_config.php

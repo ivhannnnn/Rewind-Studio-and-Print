@@ -1,0 +1,766 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   bookingv2.css — Rewind Studio and Prints | Book a Service
+   Style: Dark cinematic glassmorphism + gold accent
+   Matches dashboard_v10.css
+═══════════════════════════════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@300;400;500;600&display=swap');
+
+/* ── Reset ───────────────────────────────────────────────────────────────── */
+*, *::before, *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* ── Tokens ──────────────────────────────────────────────────────────────── */
+:root {
+    --gold: #8a8d91;
+    --gold-light: #c8cacd;
+    --gold-dim: rgba(138,141,145,0.28);
+    --glass-bg:   rgba(255,255,255,0.07);
+    --glass-bg2:  rgba(255,255,255,0.11);
+    --glass-bdr:  rgba(255,255,255,0.15);
+    --gold-bdr: rgba(138,141,145,0.45);
+    --white:      #ffffff;
+    --off-white:  rgba(255,255,255,0.88);
+    --muted:      rgba(255,255,255,0.55);
+    --radius-sm:  10px;
+    --radius-md:  18px;
+    --radius-lg:  26px;
+    --transition: 0.28s ease;
+    --blur:       blur(14px);
+    --shadow:     0 8px 32px rgba(0,0,0,0.45);
+    --shadow-lg:  0 20px 60px rgba(0,0,0,0.55);
+}
+
+html { scroll-behavior: smooth; }
+
+/* FIX: prevent any stray oversized child (e.g. native date/time inputs on
+   mobile) from forcing the whole page to scroll horizontally. This is a
+   safety net on top of the min-width:0 fixes below. */
+html, body {
+    overflow-x: hidden;
+    max-width: 100%;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    color: #000000;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    background: #ffffff;
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}
+
+a { text-decoration: none; color: #000000; }
+
+:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════════════════════════════════════ */
+header {
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 50px;
+    gap: 1rem;
+    background: #ffffff;
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border-bottom: 1px solid #000000;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.logo img {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #000000;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+.logo span {
+    font-family: 'Poppins', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #000000;
+    letter-spacing: 0.02em;
+}
+
+.nav-container {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.welcome-text {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #000000;
+    font-family: 'Poppins', serif;
+    white-space: nowrap;
+}
+
+.nav-container a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 18px;
+    border-radius: 30px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #000000;
+    background: transparent;
+    border: none;
+    transition: background var(--transition), border-color var(--transition),
+                color var(--transition), transform var(--transition);
+}
+
+.nav-container a:hover {
+    background: transparent;
+    border-color: transparent;
+    color: #000000;
+    font-weight: 700;
+    transform: translateY(-2px);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BOOKING SECTION
+═══════════════════════════════════════════════════════════════════════════ */
+.booking-section {
+    display: flex;
+    justify-content: center;
+    padding: 80px 20px 100px;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MAIN CARD
+═══════════════════════════════════════════════════════════════════════════ */
+.booking-card {
+    width: 100%;
+    max-width: 860px;
+    padding: 50px 55px;
+    border-radius: var(--radius-lg);
+    background: #ffffff;
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid #000000;
+    border-top: 2px solid #000000;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+.booking-card--wide { max-width: 1080px; }
+
+.booking-card h2 {
+    font-family: 'Poppins', serif;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 700;
+    color: #000000;
+    text-align: center;
+    margin-bottom: 10px;
+    position: relative;
+}
+
+.booking-card h2::after {
+    content: '';
+    display: block;
+    width: 52px;
+    height: 2.5px;
+    background: #000000;
+    border-radius: 2px;
+    margin: 10px auto 0;
+}
+
+.subtitle {
+    text-align: center;
+    color: #000000;
+    font-size: 0.9rem;
+    line-height: 1.8;
+    margin-bottom: 36px;
+    margin-top: 16px;
+}
+
+
+/* ── Alert messages ──────────────────────────────────────────────────────── */
+.glass-message {
+    padding: 14px 18px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 28px;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.success {
+    background: #ffffff;
+    border: 1px solid #000000;
+    color: #000000;
+}
+
+.error {
+    background: #ffffff;
+    border: 1px solid #000000;
+    color: #000000;
+}
+
+
+/* ── Package summary ─────────────────────────────────────────────────────── */
+.summary-card {
+    padding: 24px 28px;
+    border-radius: var(--radius-md);
+    background: #ffffff;
+    border: 1px solid #000000;
+    border-left: 3px solid #000000;
+    margin-bottom: 24px;
+}
+
+.summary-card h3 {
+    font-family: 'Poppins', serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #000000;
+    margin-bottom: 18px;
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #000000;
+    font-size: 0.9rem;
+}
+
+.summary-row:last-child { border-bottom: none; }
+
+.summary-row span { color: #000000; }
+
+.summary-row strong { color: #000000; font-weight: 600; }
+
+.highlight {
+    color: #000000;
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+}
+
+
+/* ── Booking process steps ───────────────────────────────────────────────── */
+.process-card {
+    padding: 24px 28px;
+    border-radius: var(--radius-md);
+    background: #ffffff;
+    border: 1px solid #000000;
+    margin-bottom: 36px;
+}
+
+.process-card h3 {
+    font-family: 'Poppins', serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #000000;
+    margin-bottom: 18px;
+}
+
+.step {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    border-left: 3px solid #000000;
+    font-size: 0.9rem;
+    color: #000000;
+    transition: background var(--transition), border-color var(--transition);
+}
+
+.step:last-child { margin-bottom: 0; }
+
+.step:hover {
+    background: #f2f2f2;
+    border-left-color: #000000;
+}
+
+.step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 1px solid #000000;
+    color: #000000;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+
+/* ── Form ────────────────────────────────────────────────────────────────── */
+.form-group {
+    margin-bottom: 22px;
+    /* FIX: grid/flex items default to min-width:auto (their content's
+       natural size), not 0. Native date/time inputs have a minimum
+       intrinsic width on many mobile browsers that can exceed the
+       column width, which forces .form-row (and everything around it)
+       wider than the viewport. min-width:0 lets it shrink properly. */
+    min-width: 0;
+}
+
+label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 0.87rem;
+    font-weight: 600;
+    color: #000000;
+    letter-spacing: 0.02em;
+}
+
+input[type="date"],
+input[type="time"],
+input[type="text"],
+textarea {
+    width: 100%;
+    max-width: 100%;
+    padding: 13px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #000000;
+    background: #ffffff;
+    color: #000000;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color var(--transition), box-shadow var(--transition),
+                background var(--transition);
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 0;
+}
+
+input::placeholder,
+textarea::placeholder { color: #000000; }
+
+input:focus,
+textarea:focus {
+    border-color: #000000;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.12);
+}
+
+/* Keep the calendar/time picker icon dark and visible against the
+   white input background (a leftover invert(1) here from an earlier
+   dark-background version of this page was making the icon render
+   white-on-white and disappear). */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: opacity(0.65);
+    cursor: pointer;
+}
+
+textarea { resize: vertical; min-height: 120px; }
+
+/* Two-column row for date + time */
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    /* FIX: same min-width issue applies to the grid container itself. */
+    min-width: 0;
+}
+
+/* FIX: make sure every direct child of any grid/flex row in the form
+   can shrink below its content's natural width, not just .form-group. */
+.form-row > * {
+    min-width: 0;
+}
+
+/* ── Phone field ─────────────────────────────────────────────────────────── */
+.phone-field {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--radius-sm);
+    border: 1px solid #000000;
+    background: #ffffff;
+    transition: border-color var(--transition), box-shadow var(--transition),
+                background var(--transition);
+    overflow: hidden;
+    min-width: 0;
+}
+
+.phone-field:focus-within {
+    border-color: #000000;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+.phone-prefix {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 13px 14px;
+    background: #ffffff;
+    border-right: 1px solid #000000;
+    color: #000000;
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.phone-prefix i { font-size: 0.78rem; opacity: 0.85; }
+
+.phone-input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px 14px;
+    border: none;
+    background: #ffffff;
+    color: #000000;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    letter-spacing: 0.02em;
+}
+
+.phone-input::placeholder { color: #000000; }
+
+.phone-status-icon {
+    display: none;
+    margin-right: 14px;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.phone-field.is-valid {
+    border-color: #000000;
+}
+.phone-field.is-valid .phone-status-icon {
+    color: #000000;
+}
+
+.phone-field.is-invalid {
+    border-color: #000000;
+}
+.phone-field.is-invalid .phone-status-icon {
+    color: #000000;
+}
+
+.field-hint {
+    display: block;
+    margin-top: 7px;
+    font-size: 0.78rem;
+    color: #000000;
+    letter-spacing: 0.01em;
+}
+
+.field-hint--error {
+    color: #000000;
+}
+
+
+/* ── Submit button ───────────────────────────────────────────────────────── */
+.glass-btn {
+    width: 100%;
+    padding: 15px;
+    margin-top: 8px;
+    border: none;
+    border-radius: 40px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    color: #000000;
+    background: #ffffff;
+    transition: transform var(--transition), box-shadow var(--transition), filter var(--transition);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+.glass-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    filter: brightness(1.08);
+}
+
+.glass-btn:active { transform: translateY(0); }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+    body {
+        background-attachment: scroll;
+    }
+
+    header {
+        flex-direction: column;
+        gap: 10px;
+        padding: 15px 20px;
+    }
+
+    .nav-container { flex-wrap: wrap; justify-content: center; }
+
+    .booking-section { padding: 50px 16px 70px; }
+
+    .booking-card {
+        padding: 30px 22px;
+        /* FIX: card itself must not exceed the viewport width. */
+        max-width: 100%;
+    }
+
+    .form-row { grid-template-columns: 1fr; }
+
+    .summary-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+
+    /* Calendar header: on very narrow screens the title and nav arrows
+       both drop to their own row instead of fighting for space. */
+    .cal-card-head { justify-content: center; }
+    .cal-nav { width: 100%; justify-content: center; }
+    .cal-month-label { min-width: 0; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TWO-COLUMN BOOKING SHELL (calendar left, details right)
+═══════════════════════════════════════════════════════════════════════════ */
+.booking-shell {
+    display: flex;
+    gap: 34px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.booking-col--left  { flex: 1 1 320px; min-width: 300px; }
+.booking-col--right { flex: 1 1 360px; min-width: 300px; }
+
+/* ── Calendar card ────────────────────────────────────────────────────── */
+.calendar-card {
+    padding: 22px 22px 20px;
+    border-radius: var(--radius-md);
+    background: #ffffff;
+    border: 1px solid #000000;
+    margin-bottom: 20px;
+}
+
+.cal-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-bottom: 16px;
+}
+
+.cal-card-head h3 {
+    font-family: 'Poppins', serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #000000;
+    /* Let the title take its own line on narrow screens instead of being
+       squeezed into a 3-line column next to the nav arrows. */
+    flex: 1 1 auto;
+    min-width: 140px;
+    white-space: nowrap;
+}
+
+.cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cal-nav-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 1px solid #000000;
+    color: #000000;
+    font-size: 0.72rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.cal-nav-btn:hover { border-color: #000000; color: #000000; }
+
+.cal-month-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #000000;
+    min-width: 108px;
+    text-align: center;
+}
+
+.cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.cal-weekdays span {
+    text-align: center;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #000000;
+    font-weight: 700;
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+
+.cal-cell {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    border: 1px solid #000000;
+    background: #ffffff;
+    color: #000000;
+    font-size: 0.78rem;
+    font-family: 'Inter', sans-serif;
+    cursor: default;
+}
+
+.cal-cell--blank { background: #ffffff; }
+
+.cal-cell--open {
+    cursor: pointer;
+    border-color: #000000;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cal-cell--open:hover {
+    border-color: #000000;
+    background: #000000;
+    color: #ffffff;
+}
+
+.cal-cell--past {
+    color: #b3b3b3;
+    background: #f5f5f5;
+    border-color: #e2e2e2;
+    cursor: not-allowed;
+}
+
+.cal-cell--booked {
+    position: relative;
+    color: #9a9a9a;
+    background: #ececec;
+    border-color: #cfcfcf;
+    text-decoration: line-through;
+    text-decoration-color: #9a9a9a;
+    cursor: not-allowed;
+    filter: blur(0.1px); /* subtle "unavailable" look without hurting legibility */
+    opacity: 0.75;
+}
+
+/* Disabled cells (past + booked, both rendered as real <button disabled>)
+   should never look interactive, in case any browser/theme default sneaks
+   a pointer cursor back in. */
+.cal-cell:disabled {
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.cal-cell--selected {
+    background: #ffffff;
+    color: #000000;
+    font-weight: 700;
+    border-color: #000000;
+    text-decoration: none;
+}
+
+.cal-legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 14px;
+    font-size: 0.74rem;
+    color: #000000;
+}
+
+.cal-legend span { display: flex; align-items: center; gap: 6px; }
+
+.cal-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+
+.cal-dot--selected { background: #000000; }
+.cal-dot--booked    { background: #ececec; border: 1px solid #9a9a9a; }
+
+.cal-selected-readout {
+    margin-top: 14px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #000000;
+}
+
+.cal-error {
+    margin-top: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #000000;
+    background: #ffffff;
+    border: 1px solid #000000;
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+}
+
+@media (max-width: 700px) {
+    .booking-shell { flex-direction: column; }
+
+    /* FIX: min-width:300px on these columns is meant for the desktop
+       two-column layout (keeps each side from getting too cramped when
+       sitting next to the other). Once stacked into one column on mobile,
+       that same min-width can exceed the actual available width on many
+       common phones (~360px viewport), forcing the whole page wider than
+       the screen — which is what was pushing all the content to look
+       shifted right with an uneven left margin. Letting them shrink to 0
+       here removes that forced overflow. */
+    .booking-col--left,
+    .booking-col--right {
+        min-width: 0;
+    }
+}

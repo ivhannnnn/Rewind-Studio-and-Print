@@ -1,0 +1,716 @@
+/* ============================================================
+   REWIND STUDIO & PRINTS — Bold Monochrome + Amber Accent
+   Glassmorphism, animated gradients, micro-interactions.
+   Loaded before page-specific stylesheets.
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  --ink: #0a0a0a;
+  --paper: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --border: #000000;
+  --border-strong: #000000;
+
+  --text-primary: #0a0a0a;
+  --text-secondary: #2b2b2b;
+  --text-tertiary: #55555a;
+  --text-on-brand: #0a0a0a;
+
+  /* ---- Accent: warm gold/amber — the studio's signature ---- */
+  --accent: #8a8d91;
+  --accent-2: #c8cacd;
+  --accent-dark: #5c5f63;
+  --accent-glow: rgba(138,141,145,0.45);
+  --accent-glow-soft: rgba(138,141,145,0.18);
+  --accent-text-on: #ffffff;
+
+  --success: #0f9d5c;
+  --success-bg: #e6f7ee;
+  --danger: #e0374b;
+  --danger-bg: #fdeaec;
+  --warning: #b45309;
+  --warning-bg: #fef3e2;
+  --info: #2563eb;
+  --info-bg: #eaf1fd;
+
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(10, 10, 10, 0.12);
+  --glass-blur: blur(18px);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.10), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.16), 0 6px 16px rgba(0, 0, 0, 0.08);
+  --shadow-glow: 0 8px 30px var(--accent-glow-soft), 0 2px 8px rgba(0, 0, 0, 0.08);
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --font-display: 'Poppins', 'Segoe UI', sans-serif;
+  --font-body: 'Inter', 'Segoe UI', sans-serif;
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes gradientShift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+  50%      { box-shadow: 0 0 0 6px rgba(138,141,145,0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Base ---------- */
+html, body {
+  min-height: 100%;
+}
+
+body {
+  position: relative;
+  font-family: var(--font-body);
+  color: #0a0a0a;
+  background: #ffffff;
+  z-index: 0;
+}
+
+/* Site-wide photo backdrop. Uses a fixed full-viewport pseudo-element
+   instead of `background-attachment: fixed` — the latter is prone to a
+   visible seam/tear at the viewport edge in Chromium when page content is
+   shorter than the viewport. A dedicated fixed layer behind everything
+   avoids that entirely and works identically on every page.
+   Opacity raised (was 0.55/0.80/0.94 → now 0.85/0.94/0.98) — at the old,
+   more-visible strength, the photo's own architectural lines (door/pillar
+   edges) showed through faintly enough on content-heavy pages (like the
+   booking form) to look like a stray CSS border rather than a background
+   photo. Now it's a much subtler wash throughout. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.94) 40%, rgba(255,255,255,0.98) 78%, #ffffff 100%),
+    url('486603552_1072841941528975_1520142067500954297_n.jpg') center 20% / cover no-repeat;
+  pointer-events: none;
+}
+
+/* Admin panel now shares the exact same photo wash/transparency as the
+   customer-facing pages, so the whole site feels consistent. */
+
+/* Customer account pages (sidebar layout, but content is light — hero,
+   cards, forms) — keep the same visible photo wash as the public pages. */
+body:has(.sidebar[aria-label="Account navigation"])::before {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.94) 40%, rgba(255,255,255,0.98) 78%, #ffffff 100%),
+    url('486603552_1072841941528975_1520142067500954297_n.jpg') center 20% / cover no-repeat;
+}
+
+header {
+  background: var(--glass-bg-strong) !important;
+}
+
+h1, h2, h3, .display,
+.section-title, .page-title, .brand, .logo-text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: #0a0a0a;
+  letter-spacing: -0.01em;
+}
+
+a { color: #0a0a0a; text-decoration: underline; text-decoration-color: rgba(10,10,10,0.25); text-underline-offset: 2px; transition: text-decoration-color 0.2s var(--ease-out), color 0.2s var(--ease-out); }
+a:hover { text-decoration-color: var(--accent); color: var(--accent-dark); }
+
+::selection { background: rgba(138,141,145,0.55); color: #0a0a0a; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #f4f4f4; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--accent), var(--accent-dark)); border-radius: var(--radius-pill); }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-dark); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--accent-glow-soft);
+  border-radius: 4px;
+}
+
+/* ---------- Buttons: gradient sweep + glow ---------- */
+.btn, button[type="submit"], input[type="submit"],
+.btn-primary, .book-btn, .submit-btn, .cta-btn, .confirm-btn,
+.hero-btn, .cal-book-btn, .btn-submit, .btn-login, .btn-home, .clear-btn,
+.btn-danger, .btn-status, .btn-pay, .btn-rate, .glass-btn {
+  position: relative;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: #0a0a0a !important;
+  color: #ffffff !important;
+  border: 1px solid #0a0a0a !important;
+  border-radius: var(--radius-pill);
+  transition: transform 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-out), border-color 0.3s var(--ease-out);
+  isolation: isolate;
+}
+
+.btn::before, button[type="submit"]::before, input[type="submit"]::before,
+.btn-primary::before, .book-btn::before, .submit-btn::before, .cta-btn::before, .confirm-btn::before,
+.hero-btn::before, .cal-book-btn::before, .btn-submit::before, .btn-login::before, .btn-home::before, .clear-btn::before,
+.btn-danger::before, .btn-status::before, .btn-pay::before, .btn-rate::before, .glass-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, var(--accent-glow) 50%, transparent 70%);
+  background-size: 250% 100%;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn:hover, .btn-primary:hover, .book-btn:hover, .submit-btn:hover,
+.cta-btn:hover, .confirm-btn:hover,
+.hero-btn:hover, .cal-book-btn:hover, .btn-submit:hover, .btn-login:hover, .btn-home:hover, .clear-btn:hover,
+.btn-danger:hover, .btn-status:hover, .btn-pay:hover, .btn-rate:hover, .glass-btn:hover {
+  transform: translateY(-3px) scale(1.015) !important;
+  box-shadow: var(--shadow-glow), 0 0 0 1px var(--accent) !important;
+  border-color: var(--accent) !important;
+  filter: none !important;
+}
+.btn:hover::before, button[type="submit"]:hover::before, input[type="submit"]:hover::before,
+.btn-primary:hover::before, .book-btn:hover::before, .submit-btn:hover::before,
+.cta-btn:hover::before, .confirm-btn:hover::before,
+.hero-btn:hover::before, .cal-book-btn:hover::before, .btn-submit:hover::before, .btn-login:hover::before,
+.btn-home:hover::before, .clear-btn:hover::before, .btn-danger:hover::before, .btn-status:hover::before,
+.btn-pay:hover::before, .btn-rate:hover::before, .glass-btn:hover::before {
+  opacity: 1;
+  animation: shimmer 1.1s linear infinite;
+}
+
+.btn:active, .btn-primary:active { transform: translateY(-1px) scale(0.98); }
+
+/* Outline-style secondary buttons stay ghost, with accent border on hover */
+.hero-btn--outline, .btn-ghost, .btn-view {
+  background: transparent !important;
+  color: #0a0a0a !important;
+  border: 1.5px solid #0a0a0a !important;
+  transition: all 0.3s var(--ease-out);
+}
+.hero-btn--outline:hover, .btn-ghost:hover, .btn-view:hover {
+  border-color: var(--accent) !important;
+  color: var(--accent-dark) !important;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-glow);
+}
+
+/* ---------- Glassmorphism cards ---------- */
+.card:not(#authCard), .panel, .booking-card, .service-card, .package-card,
+.summary-card, .stat-card, .dashboard-card, .glass,
+.payment-card, .message-card, .convo-card, .reminder-card, .quick-card,
+.portfolio-item, .feature-card, .review-card, .about-card, .calendar-card,
+.process-card, .price-card, .success-box, .gcash-box, .upload-box,
+.rating-box, .addon-box, .login-card, .fp-card, .box {
+  background: var(--glass-bg) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-sm) !important;
+  transition: transform 0.4s var(--ease-out), box-shadow 0.4s var(--ease-out), border-color 0.4s var(--ease-out) !important;
+  animation: fadeInUp 0.5s var(--ease-out) both;
+}
+
+.card:not(#authCard):hover, .service-card:hover, .package-card:hover, .booking-card:hover,
+.stat-card:hover, .dashboard-card:hover, .glass:hover,
+.payment-card:hover, .message-card:hover, .convo-card:hover, .reminder-card:hover, .quick-card:hover,
+.portfolio-item:hover, .feature-card:hover, .review-card:hover, .about-card:hover,
+.calendar-card:hover, .process-card:hover {
+  transform: translateY(-6px) !important;
+  box-shadow: var(--shadow-glow) !important;
+  border-color: var(--accent-glow) !important;
+  background: var(--glass-bg) !important;
+}
+
+/* ---------- Flip cards (login/signup): accent touches only, never touch
+   transform/backdrop-filter/animation — those drive the 3D flip and any
+   interference there can make the hidden face intercept clicks. ---------- */
+#authCard {
+  animation: none !important;
+}
+.front, .back {
+  animation: none !important;
+}
+.front:hover, .back:hover {
+  border-color: var(--accent-glow) !important;
+}
+
+/* ---------- Forms ---------- */
+input, select, textarea {
+  font-family: var(--font-body);
+  background: rgba(255,255,255,0.7);
+  backdrop-filter: blur(6px);
+  border-radius: var(--radius-sm);
+  border: 1px solid #0a0a0a;
+  transition: border-color 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out), background 0.25s var(--ease-out);
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  background: #ffffff;
+  box-shadow: 0 0 0 4px var(--accent-glow-soft);
+  outline: none;
+}
+
+/* ---------- Status badges ---------- */
+.badge, .status, .status-badge, .status-pill, .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  color: #0a0a0a;
+  border: 1.5px solid #0a0a0a;
+  transition: transform 0.25s var(--ease-spring), box-shadow 0.25s var(--ease-out);
+}
+.badge:hover, .status-pill:hover, .tag:hover { transform: translateY(-1px); }
+
+/* Notification / unread badges get the accent + a gentle pulse */
+.badge, nav a .badge, .sidebar nav a .badge, .convo-unread {
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark)) !important;
+  color: var(--accent-text-on) !important;
+  border-color: var(--accent-dark) !important;
+  animation: pulseGlow 2.4s ease-in-out infinite;
+}
+
+/* ---------- Tables ---------- */
+table { border-collapse: collapse; }
+th { font-family: var(--font-body); font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; font-size: 0.78rem; color: #2b2b2b; }
+tr { border-bottom: 1px solid #0a0a0a; }
+tbody tr { transition: background 0.2s var(--ease-out); }
+tbody tr:hover { background: var(--accent-glow-soft); }
+
+/* ---------- Nav / header: glass + animated accent underline ---------- */
+nav, .navbar, header {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+nav a, .navbar a {
+  position: relative;
+}
+
+/* Top nav (public-facing): no box, just text weight + underline */
+.nav a:hover, .nav a.active,
+.nav-container a:hover, .nav-container a.active,
+nav[aria-label="Main navigation"] a:hover, nav[aria-label="Main navigation"] a.active {
+  background: transparent !important;
+  color: #0a0a0a !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+}
+.nav a:hover::after, .nav a.active::after {
+  background: #0a0a0a !important;
+}
+
+/* Sidebar nav (admin) + icon buttons: black border reads well since these
+   are already block/pill-shaped nav items, not inline text links */
+.sidebar nav a:hover, .sidebar nav a.active,
+.logout-btn:hover, .nav-logout:hover,
+.social-icons a:hover {
+  background: transparent !important;
+  color: #0a0a0a !important;
+  border: 1.5px solid #0a0a0a !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Modals: glass + glow ---------- */
+.modal, .modal-box, .modal-content {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--accent-glow-soft);
+  animation: fadeInUp 0.35s var(--ease-spring) both;
+}
+
+/* ---------- Utility ---------- */
+hr, .divider {
+  border: none;
+  height: 1px;
+
+}
+
+/* Accent gradient text utility, for hero titles etc. */
+.accent-text, .price-value--gold, .stat-icon--gold i {
+  background: linear-gradient(120deg, var(--accent-dark), var(--accent), var(--accent-2), var(--accent));
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent !important;
+  animation: gradientShift 6s ease infinite;
+}
+.stat-icon--gold {
+  background: linear-gradient(135deg, var(--accent-glow-soft), transparent) !important;
+  border-color: var(--accent) !important;
+}
+
+/* ---------- Hero containers: glass + soft animated accent glow ring ---------- */
+.hero-container {
+  position: relative;
+  background: var(--glass-bg) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+.hero-container::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(120deg, var(--accent), transparent 35%, transparent 65%, var(--accent-2));
+  background-size: 300% 300%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.55;
+  animation: gradientShift 8s ease infinite;
+  pointer-events: none;
+}
+
+/* ---------- Popular / featured ribbons ---------- */
+.popular-flag {
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark)) !important;
+  color: var(--accent-text-on) !important;
+  box-shadow: 0 4px 14px var(--accent-glow-soft) !important;
+}
+.package-card.popular {
+  border-top-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--accent-glow-soft), var(--shadow-md) !important;
+}
+.feature-card .icon, .quick-card i, .stat-icon i {
+  transition: transform 0.3s var(--ease-spring), color 0.3s var(--ease-out);
+}
+.feature-card:hover .icon, .quick-card:hover i { transform: scale(1.15) rotate(-4deg); color: var(--accent-dark); }
+
+/* ---------- Calendar cells, selected/today states pick up accent ---------- */
+.cal-cell.today, .cal-cell.selected {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--accent-glow-soft) !important;
+}
+.cal-cell.selected {
+  background: var(--accent-glow-soft) !important;
+}
+.cal-cell:hover:not(.empty):not(.past) {
+  border-color: var(--accent) !important;
+  background: var(--accent-glow-soft) !important;
+  transform: scale(1.08) !important;
+}
+.cal-cell.booked::after, .cal-cell.selected::after {
+  background: var(--accent) !important;
+}
+
+/* ---------- Stagger card reveal on load (visual polish for grids) ---------- */
+.services > .card:nth-child(1), .features-grid > .feature-card:nth-child(1),
+.stats > .stat-card:nth-child(1), .quick-grid > .quick-card:nth-child(1) { animation-delay: 0.02s; }
+.services > .card:nth-child(2), .features-grid > .feature-card:nth-child(2),
+.stats > .stat-card:nth-child(2), .quick-grid > .quick-card:nth-child(2) { animation-delay: 0.08s; }
+.services > .card:nth-child(3), .features-grid > .feature-card:nth-child(3),
+.stats > .stat-card:nth-child(3), .quick-grid > .quick-card:nth-child(3) { animation-delay: 0.14s; }
+.services > .card:nth-child(4), .features-grid > .feature-card:nth-child(4),
+.stats > .stat-card:nth-child(4), .quick-grid > .quick-card:nth-child(4) { animation-delay: 0.20s; }
+.services > .card:nth-child(5), .features-grid > .feature-card:nth-child(5),
+.stats > .stat-card:nth-child(5), .quick-grid > .quick-card:nth-child(5) { animation-delay: 0.26s; }
+.services > .card:nth-child(6), .stats > .stat-card:nth-child(6) { animation-delay: 0.32s; }
+
+/* ---------- Star ratings + price highlight get the accent ---------- */
+.review-stars .fas.fa-star, .star.active, .star.hovered {
+  color: var(--accent) !important;
+  text-shadow: 0 0 10px var(--accent-glow-soft);
+}
+.price-card h3, .stat-value {
+  position: relative;
+}
+
+/* ---------- Semantic status colors — a real color combination, not just
+   monochrome. Targets every status/pill/badge naming convention used
+   across the system. All !important because these are set flatly in
+   per-page inline <style> blocks that load after this file. ---------- */
+
+/* Positive / success (green) */
+.status-approved, .status-completed, .status-confirmed, .status-success,
+.badge-success, .status.approved, .status.completed, .status.confirmed,
+.pill-approved, .pill-confirmed, .pill-completed, .pill-paid,
+.payment-status.paid, .pay-badge.paid {
+  background: var(--success-bg) !important;
+  color: var(--success) !important;
+  border-color: var(--success) !important;
+}
+
+/* Pending / in progress (amber — matches the brand accent) */
+.status-pending, .badge-warning, .status.pending,
+.pill-pending, .payment-status.pending-verification, .pay-badge.pending-verification {
+  background: var(--warning-bg) !important;
+  color: var(--warning) !important;
+  border-color: var(--warning) !important;
+}
+
+/* Negative / rejected / unpaid (red) */
+.status-rejected, .status-cancelled, .status-declined, .badge-danger,
+.status.rejected, .pill-rejected, .pill-unpaid,
+.payment-status.unpaid, .pay-badge.unpaid {
+  background: var(--danger-bg) !important;
+  color: var(--danger) !important;
+  border-color: var(--danger) !important;
+}
+
+/* Informational / unread (blue) */
+.status-info, .badge-info, .status.unread {
+  background: var(--info-bg) !important;
+  color: var(--info) !important;
+  border-color: var(--info) !important;
+}
+
+/* Neutral / read / seen — stays quiet */
+.status.read {
+  background: #f4f4f4 !important;
+  color: #55555a !important;
+  border-color: #d8d8d8 !important;
+}
+
+/* ---------- Admin stat icons: color-code by meaning ---------- */
+.stat-icon--blue   { background: var(--info-bg) !important;    color: var(--info) !important;    border-color: var(--info) !important; }
+.stat-icon--yellow { background: var(--warning-bg) !important; color: var(--warning) !important; border-color: var(--warning) !important; }
+.stat-icon--green  { background: var(--success-bg) !important; color: var(--success) !important; border-color: var(--success) !important; }
+.stat-icon--red    { background: var(--danger-bg) !important;  color: var(--danger) !important;  border-color: var(--danger) !important; }
+.stat-icon--purple { background: #f1eafd !important; color: #6d28d9 !important; border-color: #6d28d9 !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SHARED SIDEBAR LAYOUT
+   Used by both the admin panel and the customer account pages, so both
+   halves of the system share one navigation pattern.
+═══════════════════════════════════════════════════════════════════════════ */
+.admin-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-border);
+  padding: 28px 18px 32px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.brand {
+  text-align: center;
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.brand img {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #0a0a0a;
+  box-shadow: var(--shadow-sm);
+  margin: 0 auto 12px;
+}
+.brand h2 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0a0a0a;
+  letter-spacing: 0.02em;
+}
+.brand span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #55555a;
+  font-weight: 600;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  color: #0a0a0a;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: border-color 0.25s var(--ease-out), transform 0.25s var(--ease-out), font-weight 0.1s;
+  position: relative;
+}
+.sidebar nav a i {
+  width: 17px;
+  text-align: center;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+  transition: opacity 0.25s var(--ease-out);
+}
+.sidebar nav a:hover i, .sidebar nav a.active i { opacity: 1; }
+.sidebar nav a.active { font-weight: 700; }
+.sidebar nav a.nav-logout { margin-top: auto; }
+.sidebar nav a .badge { margin-left: auto; }
+
+.main {
+  flex: 1;
+  padding: 36px 40px 60px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.topbar-eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #55555a;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.topbar-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-weight: 700;
+  color: #0a0a0a;
+  line-height: 1.1;
+}
+
+.admin-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 8px;
+  border-radius: 50px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: var(--glass-blur);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #0a0a0a;
+  flex-shrink: 0;
+}
+.admin-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+  color: var(--accent-text-on);
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sidebar-toggle {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  color: #0a0a0a;
+  font-size: 1rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.25s var(--ease-out);
+}
+.sidebar-toggle:hover { border-color: #0a0a0a; }
+
+@media (max-width: 1024px) {
+  .main { padding: 28px 28px 50px; }
+}
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 100vh;
+    z-index: 300;
+    transform: translateX(-100%);
+    transition: transform 0.28s ease;
+    width: 240px;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar-toggle { display: inline-flex; }
+  .main { padding: 22px 18px 50px; gap: 22px; }
+  .topbar-title { font-size: 1.3rem; }
+}
+@media (max-width: 480px) {
+  .admin-chip span { display: none; }
+}

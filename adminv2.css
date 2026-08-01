@@ -1,0 +1,365 @@
+/* =========================================
+   GLOBAL
+========================================= */
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:'Inter', sans-serif;
+}
+
+body{
+    min-height:100vh;
+    color: #000000;
+
+    background: #ffffff;
+
+    background-size:cover;
+    background-position:center;
+    background-attachment:fixed;
+
+    display:flex;
+    flex-direction:column;
+}
+
+/* =========================================
+   HEADER (FIXED ALIGNMENT)
+========================================= */
+header{
+    width:100%;
+
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+
+    padding:18px 50px;
+
+    background: #ffffff;
+    backdrop-filter:blur(18px);
+
+    border-bottom: 1px solid #000000;
+}
+
+/* LOGO */
+header .logo{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:18px;
+    font-weight:600;
+}
+
+header .logo img{
+    width:55px;
+    height:55px;
+    object-fit:contain;
+}
+
+/* NAV */
+nav{
+    display:flex;
+    align-items:center;
+    gap:25px; /* FIX: better spacing instead of margin-left */
+}
+
+nav a{
+    color: #000000;
+    text-decoration:none;
+    font-weight:500;
+    position:relative;
+    transition:0.3s ease;
+}
+
+nav a:hover{
+    color: #000000;
+}
+
+nav a::after {
+    content:"";
+    position:absolute;
+    left:0;
+    bottom:-6px;
+    width:0%;
+    height:2px;
+    background: #000000;
+    transition:0.3s ease;
+}
+
+nav a:hover::after{
+    width:100%;
+}
+
+/* =========================================
+   MAIN LAYOUT (FIX ALIGNMENT CENTER)
+========================================= */
+section.hero{
+    flex:1;
+
+    display:flex;
+    justify-content:center;   /* FIX: center container */
+    align-items:flex-start;
+
+    padding:40px 20px;
+}
+
+.hero-container{
+    width:100%;
+    max-width:1000px;
+
+    display:flex;
+    flex-direction:column;
+    gap:18px; /* FIX: consistent spacing between cards */
+}
+
+/* =========================================
+   GLASS CARDS (CONSISTENT ALIGNMENT)
+========================================= */
+.card,
+.booking-card,
+.message-card{
+    width:100%; /* FIX: full alignment */
+
+    background: #ffffff;
+    backdrop-filter:blur(18px);
+
+    border: 1px solid #000000;
+    border-radius:20px;
+
+    padding:22px;
+
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+/* CARD */
+.card{
+    text-align:center;
+    font-weight:600;
+}
+
+/* BOOKING CARD (FIX GRID ALIGNMENT) */
+.booking-card{
+    display:flex;
+    justify-content:space-between;
+    align-items:center; /* FIX: vertical alignment */
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.booking-card p{
+    flex:1;
+    min-width:120px;
+    margin:0;
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+.btn{
+    padding:9px 18px;
+    border-radius:14px;
+    text-decoration:none;
+    font-weight:600;
+    transition:0.3s ease;
+    display:inline-block;
+}
+
+/* APPROVE */
+.btn.approve{
+    background: #ffffff;
+    color: #000000;
+    border: 1px solid #000000;
+}
+
+.btn.approve:hover{
+    background: #ffffff;
+}
+
+/* REJECT */
+.btn.reject{
+    background: #ffffff;
+    color: #000000;
+    border: 1px solid #000000;
+}
+
+.btn.reject:hover{
+    background: #ffffff;
+}
+
+/* =========================================
+   STATUS
+========================================= */
+.status{
+    padding:4px 10px;
+    border-radius:12px;
+    font-size:13px;
+    font-weight:600;
+}
+
+.status.Pending{
+    background: #ffffff;
+    color: #000000;
+}
+
+.status.Confirmed{
+    background: #ffffff;
+    color: #000000;
+}
+
+.status.Rejected{
+    background: #ffffff;
+    color: #000000;
+}
+
+/* =========================================
+   MESSAGE CARD
+========================================= */
+.message-card textarea{
+    width:100%;
+    margin-top:10px;
+    padding:12px;
+
+    border-radius:12px;
+    border: 1px solid #000000;
+
+    background: #ffffff;
+    color: #000000;
+
+    outline:none;
+}
+
+/* =========================================
+   CLEAR BUTTON
+========================================= */
+.clear-btn{
+    padding:12px 22px;
+
+    border-radius:14px;
+    border: 1px solid #000000;
+
+    background: #ffffff;
+    color: #000000;
+
+    font-weight:600;
+    cursor:pointer;
+
+    backdrop-filter:blur(18px);
+
+    transition:0.3s ease;
+}
+
+.clear-btn:hover{
+    transform:translateY(-3px);
+    background: #ffffff;
+}
+
+/* =========================================
+   BADGE
+========================================= */
+nav a .badge{
+    position:absolute;
+    top:-6px;
+    right:-10px;
+
+    background: #ffffff;
+    color: #000000;
+
+    border-radius:50%;
+    padding:2px 6px;
+
+    font-size:11px;
+}
+/* ================= BOOKING CONTAINER ================= */
+.booking-container{
+    max-height:70vh;
+    overflow-y:auto;
+    padding-right:10px;
+}
+
+/* ================= BOOKING CARD ================= */
+.booking-card{
+    padding:15px;
+    margin-bottom:12px;
+
+    border-radius:14px;
+
+    background: #ffffff;
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+
+    border: 1px solid #000000;
+
+    color: #000000;
+}
+
+/* ================= TEXT ================= */
+.booking-card p{
+    margin:5px 0;
+}
+
+/* ================= INLINE FORMS ================= */
+.inline-form{
+    display:inline;
+}
+
+/* ================= BUTTON BASE ================= */
+.btn{
+    display:inline-block;
+    padding:7px 12px;
+    margin-right:5px;
+
+    border-radius:10px;
+    border:none;
+
+    cursor:pointer;
+    text-decoration:none;
+
+    font-size:13px;
+    font-weight:600;
+
+    transition:0.3s ease;
+    color: #000000;
+}
+
+/* ================= ACTION BUTTONS ================= */
+.approve{
+    background: #ffffff;
+}
+
+.reject{
+    background: #ffffff;
+}
+
+.finish{
+    background: #ffffff;
+}
+
+.message{
+    background: #ffffff;
+}
+
+/* ================= HOVER EFFECT ================= */
+.btn:hover{
+    transform:translateY(-2px);
+    opacity:0.9;
+}
+/* =========================================
+   RESPONSIVE FIX
+========================================= */
+@media(max-width:768px){
+
+    header{
+        flex-direction:column;
+        gap:12px;
+        text-align:center;
+    }
+
+    nav{
+        flex-wrap:wrap;
+        justify-content:center;
+    }
+
+    .booking-card{
+        flex-direction:column;
+        text-align:center;
+    }
+}

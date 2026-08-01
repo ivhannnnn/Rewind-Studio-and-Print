@@ -1,0 +1,310 @@
+<?php
+session_start();
+include("db.php");
+
+if (!isset($_SESSION['user'])) {
+    header("Location: login.php");
+    exit();
+}
+
+$user_id = $_SESSION['user']['id'];
+
+// CSRF token (used by the Cancel Booking form)
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+$stmt = $conn->prepare("
+    SELECT
+        b.*,
+        r.rating,
+        r.feedback
+    FROM bookings b
+    LEFT JOIN reviews r ON b.id = r.booking_id
+    WHERE b.user_id = ?
+    ORDER BY b.created_at DESC
+");
+$stmt->bind_param("i", $user_id);
+$stmt->execute();
+$result = $stmt->get_result();
+
+$current = basename($_SERVER['PHP_SELF']);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="theme.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking Status — Rewind Studio</title>
+    <link rel="stylesheet" href="booking_status_v11.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        .btn-pay {
+            display: block;
+            text-align: center;
+            text-decoration: none;
+            background: #ffffff;
+            color: #000000;
+            font-weight: 700;
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            font-size: .95rem;
+            transition: opacity .2s;
+        }
+        .btn-pay:hover { opacity: .85; }
+
+        .payment-pending-notice {
+            text-align: center;
+            padding: 11px;
+            background: #ffffff;
+            border: 1px solid #000000;
+            border-radius: 10px;
+            color: #000000;
+            font-size: .88rem;
+            margin-bottom: 10px;
+        }
+
+        .payment-paid-notice {
+            text-align: center;
+            padding: 11px;
+            background: #ffffff;
+            border: 1px solid #000000;
+            border-radius: 10px;
+            color: #000000;
+            font-size: .88rem;
+            margin-bottom: 10px;
+        }
+
+        .alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 13px 16px;
+            border-radius: 10px;
+            font-size: .88rem;
+            font-weight: 500;
+            margin-bottom: 20px;
+            line-height: 1.5;
+            max-width: 920px;
+        }
+        .alert i { margin-top: 2px; flex-shrink: 0; }
+        .alert-error   { background: #ffffff; border: 1px solid #000000; color: #000000; }
+        .alert-success { background: #ffffff; border: 1px solid #000000; color: #000000; }
+
+        .btn-cancel {
+            display: block;
+            width: 100%;
+            text-align: center;
+            background: transparent !important;
+            color: #000000 !important;
+            border: 1px solid #000000 !important;
+            font-weight: 700;
+            padding: 12px;
+            border-radius: 10px;
+            margin-top: 4px;
+            font-size: .9rem;
+            cursor: pointer;
+        }
+
+        .cancelled-notice {
+            text-align: center;
+            padding: 11px;
+            background: #ffffff;
+            border: 1px solid #000000;
+            border-radius: 10px;
+            color: #000000;
+            font-size: .88rem;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="admin-layout">
+
+<?php include 'customer_sidebar.php'; ?>
+
+<main class="main">
+
+    <div class="topbar">
+        <div class="topbar-left">
+            <button class="sidebar-toggle" id="sidebarToggle"
+                    aria-label="Toggle navigation" aria-expanded="false">
+                <i class="fas fa-bars" aria-hidden="true"></i>
+            </button>
+            <div>
+                <p class="topbar-eyebrow">Track your bookings</p>
+                <h1 class="topbar-title">Booking Status</h1>
+            </div>
+        </div>
+        <div class="admin-chip">
+            <div class="admin-avatar" aria-hidden="true">
+                <?= strtoupper(substr($_SESSION['user']['full_name'], 0, 1)) ?>
+            </div>
+            <span><?php echo htmlspecialchars($_SESSION['user']['full_name']); ?></span>
+        </div>
+    </div>
+
+<!-- ── Content ── -->
+<section class="hero">
+<div class="booking-container">
+
+    <h1>Your Bookings</h1>
+
+    <?php if (isset($_SESSION['msg'])): ?>
+        <?php $msg = $_SESSION['msg']; unset($_SESSION['msg']); ?>
+        <div class="alert alert-<?= htmlspecialchars($msg['type'], ENT_QUOTES, 'UTF-8') ?>"
+             role="alert" aria-live="polite">
+            <i class="fas <?= $msg['type'] === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' ?>"
+               aria-hidden="true"></i>
+            <?= htmlspecialchars($msg['text'], ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($result->num_rows === 0): ?>
+        <p class="empty">You have no bookings yet.</p>
+
+    <?php else: ?>
+        <?php while ($row = $result->fetch_assoc()):
+            $status       = strtolower(trim($row['status']         ?? 'unknown'));
+            $payment      = strtolower(trim($row['payment_status'] ?? 'unknown'));
+            $statusClass  = 'booking-'  . str_replace(' ', '-', $status);
+            $paymentClass = 'payment-'  . str_replace(' ', '-', $payment);
+
+            $dateFormatted = !empty($row['created_at'])
+                ? date('F j, Y \a\t g:i A', strtotime($row['created_at']))
+                : '—';
+        ?>
+
+        <div class="booking-card">
+
+            <!-- Details -->
+            <div class="booking-info">
+                <p><strong>Booking ID:</strong> #<?= (int)$row['id']; ?></p>
+                <p><strong>Service:</strong> <?= htmlspecialchars($row['service_name']); ?></p>
+                <p><strong>Date:</strong> <?= $dateFormatted; ?></p>
+                <?php if (!empty($row['phone_number'])): ?>
+                    <p><strong>Contact Number:</strong> <?= htmlspecialchars($row['phone_number']); ?></p>
+                <?php endif; ?>
+            </div>
+
+            <!-- Badges -->
+            <div class="status-wrapper">
+                <span class="badge <?= $statusClass; ?>">
+                    <i class="fas fa-circle-dot" style="font-size:8px;vertical-align:1px;margin-right:5px;"></i>
+                    <?= htmlspecialchars($row['status']); ?>
+                </span>
+                <span class="badge <?= $paymentClass; ?>">
+                    <i class="fas fa-credit-card" style="font-size:8px;vertical-align:1px;margin-right:5px;"></i>
+                    <?= htmlspecialchars($row['payment_status']); ?>
+                </span>
+            </div>
+
+            <!-- ── DOWN PAYMENT SECTION ────────────────────────────── -->
+            <?php if ($status === 'approved' && $payment === 'unpaid'): ?>
+
+                <a href="payment.php?booking_id=<?= (int)$row['id']; ?>" class="btn-pay">
+                    <i class="fas fa-credit-card" style="margin-right:6px;"></i>
+                    Pay Down Payment (30%)
+                </a>
+
+            <?php elseif ($status === 'approved' && $payment === 'pending verification'): ?>
+
+                <div class="payment-pending-notice">
+                    <i class="fas fa-hourglass-half" style="margin-right:6px;"></i>
+                    Receipt submitted — waiting for admin to verify your payment
+                </div>
+
+            <?php elseif ($payment === 'paid'): ?>
+
+                <div class="payment-paid-notice">
+                    <i class="fas fa-circle-check" style="margin-right:6px;"></i>
+                    Down payment verified! Your booking is confirmed.
+                </div>
+
+            <?php endif; ?>
+            <!-- ── END DOWN PAYMENT SECTION ───────────────────────── -->
+
+            <!-- ── CANCEL BOOKING SECTION ──────────────────────────── -->
+            <?php if ($status === 'cancelled'): ?>
+
+                <div class="cancelled-notice">
+                    <i class="fas fa-ban" style="margin-right:6px;"></i>
+                    This booking has been cancelled.
+                </div>
+
+            <?php elseif (in_array($row['status'], ['Pending', 'Approved'], true) && $payment !== 'paid'): ?>
+
+                <form action="cancel_booking.php" method="POST"
+                      onsubmit="return confirm('Cancel booking #<?= (int)$row['id']; ?>? This cannot be undone.');">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="booking_id" value="<?= (int)$row['id']; ?>">
+                    <button type="submit" class="btn-cancel">
+                        <i class="fas fa-ban" style="margin-right:6px;"></i>
+                        Cancel Booking
+                    </button>
+                </form>
+
+            <?php endif; ?>
+            <!-- ── END CANCEL BOOKING SECTION ─────────────────────── -->
+
+            <!-- Review -->
+            <div class="rating-box">
+                <?php if (!empty($row['rating'])): ?>
+                    <p><strong>Your Rating</strong></p>
+                    <div class="stars">
+                        <?php
+                            $rating = (int)$row['rating'];
+                            for ($i = 1; $i <= 5; $i++) {
+                                echo $i <= $rating ? '⭐' : '☆';
+                            }
+                        ?>
+                    </div>
+                    <?php if (!empty($row['feedback'])): ?>
+                        <p><strong>Feedback</strong></p>
+                        <p><?= htmlspecialchars($row['feedback']); ?></p>
+                    <?php endif; ?>
+
+                <?php else: ?>
+                    <p class="no-rating">No review submitted yet.</p>
+                    <?php if ($status === 'completed'): ?>
+                        <a href="rate.php?booking_id=<?= (int)$row['id']; ?>" class="btn-rate">
+                            <i class="fas fa-star"></i> Write a Review
+                        </a>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+
+            <!-- Message admin -->
+            <form action="user_message.php" method="GET" class="msg-form">
+                <input type="hidden" name="booking_id" value="<?= (int)$row['id']; ?>">
+                <button type="submit" class="btn-message">Message Admin</button>
+            </form>
+
+        </div>
+
+        <?php endwhile; ?>
+    <?php endif; ?>
+
+</div>
+</section>
+
+</main><!-- /.main -->
+</div><!-- /.admin-layout -->
+
+<script>
+const toggle  = document.getElementById('sidebarToggle');
+const sidebar = document.getElementById('sidebar');
+toggle?.addEventListener('click', () => {
+    const open = sidebar.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open);
+});
+</script>
+
+<script src="realtime-poll.js"></script>
+<script>startRealtimePoll(['my_bookings_signature']);</script>
+
+</body>
+</html>
