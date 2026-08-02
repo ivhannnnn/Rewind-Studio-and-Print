@@ -114,7 +114,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_review'])) {
                 <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
             <div>
-                <p class="topbar-eyebrow">Your feedback</p>
+                <p class="topbar-eyebrow">
+                    <a href="booking_status.php" style="color:inherit;text-decoration:none;">
+                        <i class="fas fa-arrow-left" style="font-size:0.75rem;"></i> Back to Booking Status
+                    </a>
+                </p>
                 <h1 class="topbar-title">Rate Your Experience</h1>
             </div>
         </div>

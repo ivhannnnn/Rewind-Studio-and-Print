@@ -251,8 +251,47 @@ function csrf_fields(int $id, string $action): string {
                                     date('F j, Y', strtotime($row['event_date'])),
                                     ENT_QUOTES, 'UTF-8'
                                 ) ?>
+                                <?php if (!empty($row['event_time'])): ?>
+                                    · <?= htmlspecialchars($row['event_time'], ENT_QUOTES, 'UTF-8') ?>
+                                <?php endif; ?>
                             </span>
                         </div>
+
+                        <?php if (($row['category'] ?? 'event') === 'studio'): ?>
+                            <?php
+                            $studio_bits = array_filter([
+                                !empty($row['shoot_type'])         ? 'Shoot: ' . $row['shoot_type']                 : null,
+                                !empty($row['celebrant_name'])     ? 'Celebrant: ' . $row['celebrant_name']
+                                    . (!empty($row['celebrant_nickname']) ? ' (' . $row['celebrant_nickname'] . ')' : '') : null,
+                                !empty($row['family_count'])       ? 'Family: ' . (int) $row['family_count'] . ' pax' : null,
+                                !empty($row['celebrant_birthday']) ? 'Birthday: ' . date('M j, Y', strtotime($row['celebrant_birthday'])) : null,
+                                !empty($row['theme'])              ? 'Theme: ' . $row['theme']                       : null,
+                            ]);
+                            ?>
+                            <?php foreach ($studio_bits as $bit): ?>
+                                <div class="info-row">
+                                    <i class="fas fa-camera-retro" aria-hidden="true"></i>
+                                    <span><?= htmlspecialchars($bit, ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <?php
+                            $event_bits = array_filter([
+                                !empty($row['event_type'])        ? 'Event: ' . $row['event_type']              : null,
+                                !empty($row['church'])            ? 'Church: ' . $row['church']                 : null,
+                                !empty($row['reception'])         ? 'Reception: ' . $row['reception']           : null,
+                                !empty($row['prenup_info'])       ? 'Prenup: ' . $row['prenup_info']            : null,
+                                !empty($row['coordination_name']) ? 'Coordinator: ' . $row['coordination_name'] : null,
+                                !empty($row['client_address'])    ? 'Address: ' . $row['client_address']        : null,
+                            ]);
+                            ?>
+                            <?php foreach ($event_bits as $bit): ?>
+                                <div class="info-row">
+                                    <i class="fas fa-champagne-glasses" aria-hidden="true"></i>
+                                    <span><?= htmlspecialchars($bit, ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
 
                     </div>
 

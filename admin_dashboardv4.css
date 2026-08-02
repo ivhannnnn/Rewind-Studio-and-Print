@@ -28,7 +28,7 @@
     --radius-md:   16px;
     --radius-lg:   22px;
     --transition:  0.26s ease;
-    --blur:        blur(16px);
+    --blur:       blur(22px);
     --shadow:      0 8px 32px rgba(0,0,0,0.42);
     --shadow-lg:   0 20px 60px rgba(0,0,0,0.52);
     --c-green: #000000;

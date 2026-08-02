@@ -36,7 +36,9 @@
     gap: 18px;
 }
 .contact-card {
-    background: var(--surface);
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 24px 18px;
@@ -73,7 +75,9 @@
 .contact-form-wrap {
     max-width: 720px;
     margin: 0 auto;
-    background: var(--surface);
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 36px;
@@ -195,7 +199,9 @@ textarea.form-input {
     gap: 16px;
 }
 .my-message-card {
-    background: var(--paper);
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     padding: 18px 20px;
@@ -328,7 +334,9 @@ textarea.form-input {
 .faq-item {
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-    background: var(--surface);
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
     overflow: hidden;
 }
 .faq-question {

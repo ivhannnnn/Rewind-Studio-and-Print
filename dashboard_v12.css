@@ -28,7 +28,7 @@
     --radius-md:  18px;
     --radius-lg:  26px;
     --transition: 0.28s ease;
-    --blur:       blur(14px);
+    --blur:       blur(22px);
     --shadow:     0 8px 32px rgba(0,0,0,0.45);
     --shadow-lg:  0 20px 60px rgba(0,0,0,0.55);
 }
@@ -241,7 +241,7 @@ header {
     width: 100%;
     padding: 50px 55px;
     border-radius: var(--radius-lg);
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.55);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -398,7 +398,7 @@ header {
 .feature-card {
     padding: 40px 24px;
     border-radius: var(--radius-md);
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.55);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -408,7 +408,7 @@ header {
 
 .feature-card:hover {
     transform: translateY(-10px);
-    background: #000000;
+    background: rgba(255, 255, 255, 0.78);
     border-color: #000000;
     border-width: 2px;
     box-shadow: 0 12px 28px rgba(0,0,0,0.18);
@@ -463,7 +463,7 @@ header {
 .reviews-grid::-webkit-scrollbar-thumb:hover { background: #333333; }
 
 .review-card {
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.55);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -588,6 +588,29 @@ header {
     color: #000000;
     line-height: 1.8;
     margin-bottom: 6px;
+}
+
+.footer-map-link {
+    display: block;
+    text-decoration: none;
+}
+
+.footer-map-link p {
+    cursor: pointer;
+    transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.footer-map-link:hover p {
+    color: #555555;
+    text-decoration: underline;
+}
+
+.footer-map-hint {
+    display: inline-block;
+    font-size: 0.78em;
+    font-style: italic;
+    color: #777777;
+    margin-left: 2px;
 }
 
 .social-icons {

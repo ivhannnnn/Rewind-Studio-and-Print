@@ -29,7 +29,7 @@
     --radius-md:  18px;
     --radius-lg:  26px;
     --transition: 0.28s ease;
-    --blur:       blur(14px);
+    --blur:       blur(22px);
     --shadow:     0 8px 32px rgba(0,0,0,0.45);
     --shadow-lg:  0 20px 60px rgba(0,0,0,0.55);
 }

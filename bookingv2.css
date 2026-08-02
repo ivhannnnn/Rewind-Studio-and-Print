@@ -29,7 +29,7 @@
     --radius-md:  18px;
     --radius-lg:  26px;
     --transition: 0.28s ease;
-    --blur:       blur(14px);
+    --blur:       blur(22px);
     --shadow:     0 8px 32px rgba(0,0,0,0.45);
     --shadow-lg:  0 20px 60px rgba(0,0,0,0.55);
 }
@@ -171,7 +171,7 @@ header {
     max-width: 860px;
     padding: 50px 55px;
     border-radius: var(--radius-lg);
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.55);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -571,7 +571,9 @@ textarea { resize: vertical; min-height: 120px; }
 .calendar-card {
     padding: 22px 22px 20px;
     border-radius: var(--radius-md);
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.5);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
     margin-bottom: 20px;
 }
@@ -763,4 +765,38 @@ textarea { resize: vertical; min-height: 120px; }
     .booking-col--right {
         min-width: 0;
     }
+}
+
+/* ── Studio time-slot picker ─────────────────────────────────────────────── */
+.slot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.slot-btn {
+    padding: 12px 10px;
+    border: 1.5px solid #000000;
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    color: #000000;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
+}
+
+.slot-btn:hover:not(:disabled) { transform: translateY(-2px); }
+
+.slot-btn--selected {
+    background: #000000;
+    color: #ffffff;
+}
+
+.slot-btn--taken,
+.slot-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    text-decoration: line-through;
 }

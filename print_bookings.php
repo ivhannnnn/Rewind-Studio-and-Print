@@ -498,7 +498,18 @@ $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF
                     $day  = date('d', $ts);
                     $mon  = date('M', $ts);
                     $year = date('Y', $ts);
-                    $time = !empty($row['event_time']) ? date('g:i A', strtotime($row['event_time'])) : null;
+                    $raw_time = $row['event_time'] ?? '';
+                    if ($raw_time === '') {
+                        $time = null;
+                    } elseif (strpos($raw_time, '-') !== false) {
+                        // Studio booking: stored as a slot range, e.g. "9:00-10:00".
+                        // Format each side individually instead of passing the
+                        // whole range to strtotime(), which can't parse it.
+                        [$slot_start, $slot_end] = array_map('trim', explode('-', $raw_time, 2));
+                        $time = date('g:i A', strtotime($slot_start)) . ' - ' . date('g:i A', strtotime($slot_end));
+                    } else {
+                        $time = date('g:i A', strtotime($raw_time));
+                    }
                 ?>
                 <div class="reminder-card booking-row" data-id="<?= (int) $row['id'] ?>">
                     <input type="checkbox" class="rc-check row-check" checked onchange="updateCount()"

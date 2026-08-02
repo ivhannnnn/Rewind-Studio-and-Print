@@ -150,11 +150,7 @@ $current = basename($_SERVER['PHP_SELF']);
             <p>Book sessions at your most convenient time for events and photoshoots.</p>
         </div>
 
-        <div class="feature-card">
-            <div class="icon" aria-hidden="true">🖨️</div>
-            <h3>High-Quality Prints</h3>
-            <p>Sharp, vibrant prints using premium materials and modern printing technology.</p>
-        </div>
+       
 
         <div class="feature-card">
             <div class="icon" aria-hidden="true">💎</div>
@@ -237,7 +233,9 @@ $current = basename($_SERVER['PHP_SELF']);
 
         <div class="footer-section">
             <h3>Contact Us</h3>
-            <p>📍 2F Building, Manga District, Tagbilaran City, Bohol, Philippines, 6343</p>
+            <a class="footer-map-link" href="https://www.google.com/maps/search/?api=1&query=Rewind+Studio+and+Print&query_place_id=ChIJU1taa8NLqjMRYs7lX9gWUKQ" target="_blank" rel="noopener noreferrer" title="View on Google Maps">
+                <p>📍 2F Elly Hill Rd, Manga District, Tagbilaran City, 6300 Bohol <span class="footer-map-hint">(view on Google Maps)</span></p>
+            </a>
             <p>📞 0955-382-6475</p>
             <p>✉️ rewindstudio88@gmail.com</p>
         </div>
@@ -257,8 +255,8 @@ $current = basename($_SERVER['PHP_SELF']);
 
         <div class="footer-section">
             <h3>Business Hours</h3>
-            <p>Mon – Sat: 8:00 AM – 6:00 PM</p>
-            <p>Sunday: Closed</p>
+            <p>Mon – Sat: 9:00 AM – 5:00 PM</p>
+            <p>Including Sunday</p>
         </div>
 
     </div>

@@ -68,7 +68,9 @@ $balance = $package_price - $down_payment;
             width: 460px;
             margin: 60px auto;
             padding: 32px;
-            background: #ffffff;
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
             border: 1px solid #000000;
             border-radius: 18px;
         }
@@ -146,12 +148,32 @@ $balance = $package_price - $down_payment;
         }
         .btn-submit:hover { opacity: .88; }
 
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            padding: 9px 18px;
+            background: #ffffff;
+            border: 1px solid #000000;
+            border-radius: 30px;
+            color: #000000;
+            text-decoration: none;
+            font-size: .85rem;
+            font-weight: 600;
+            margin-bottom: 18px;
+            transition: opacity .2s;
+        }
+        .btn-back:hover { opacity: .7; }
+
         @media (max-width: 500px) { .payment-container { width: 94%; margin: 30px auto; } }
     </style>
 </head>
 <body>
 
 <div class="payment-container">
+
+    <a href="booking_status.php" class="btn-back">
+        <i class="fas fa-arrow-left" style="margin-right:6px;"></i>Back to Booking Status
+    </a>
 
     <h2><i class="fas fa-credit-card" style="color: #000000;margin-right:8px;"></i>Down Payment</h2>
     <p class="sub">Booking #<?= $booking_id ?> — <?= $service ?></p>

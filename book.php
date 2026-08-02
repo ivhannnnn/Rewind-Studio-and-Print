@@ -2,32 +2,71 @@
 session_start();
 include("db.php");
 
-if (!isset($_SESSION['user'])) {
+if (!isset($_SESSION['user']) && empty($_SESSION['guest'])) {
     header("Location: login.php");
     exit();
 }
+
+// Works whether this visitor is a logged-in member or a guest (guests
+// don't get a `users` row — and therefore no $_SESSION['user'] — until
+// they actually submit a booking; see process_booking.php).
+$displayName = $_SESSION['user']['full_name'] ?? $_SESSION['guest_name'] ?? 'Guest';
 
 $service = htmlspecialchars($_GET['service'] ?? 'Selected Service');
 
 $prices = [
     // Wedding photo & video packages
-    "Silver Package"   => 29999,
-    "Gold Package"     => 32999,
-    "Platinum Package" => 38999,
+    "Silver Package"   => ['price' => 29999, 'category' => 'event'],
+    "Gold Package"     => ['price' => 32999, 'category' => 'event'],
+    "Platinum Package" => ['price' => 38999, 'category' => 'event'],
 
     // Prenup / portrait packages
-    "Diamond Package"  => 19999,
-    "Pearl Package"    => 14499,
-    "Amethyst Package" => 7999,
+    "Diamond Package"  => ['price' => 19999, 'category' => 'event'],
+    "Pearl Package"    => ['price' => 14499, 'category' => 'event'],
+    "Amethyst Package" => ['price' => 7999,  'category' => 'event'],
+
+    // Debut (on-the-day) packages
+    "Gen Z"     => ['price' => 27499, 'category' => 'event'],
+    "Gen Alpha" => ['price' => 30499, 'category' => 'event'],
+    "Gen Beta"  => ['price' => 36499, 'category' => 'event'],
+
+    // Pre-Birthday (pre-debut) studio & outdoor sessions
+    "Photo Studio Only — Package 1" => ['price' => 3500, 'category' => 'studio'],
+    "Photo Studio Only — Package 2" => ['price' => 4500, 'category' => 'studio'],
+    "Photo Studio Only — Package 3" => ['price' => 5500, 'category' => 'studio'],
+    "Outdoor (Pre-Debut)"           => ['price' => 7500, 'category' => 'studio'],
+
+    // Family shoot
+    "Family Shoot — Quick Session" => ['price' => 2200, 'category' => 'studio'],
+    "Family Shoot — Full Session"  => ['price' => 3500, 'category' => 'studio'],
 
     // Other services
-    "Debut"        => 8000,
-    "Graduation"   => 3000,
-    "Pre-Birthday" => 3500,
+    "Graduation"    => ['price' => 3000, 'category' => 'studio'],
+    "Studio Rental" => ['price' => 1000, 'category' => 'studio'],
+    "Maternity"     => ['price' => 3000, 'category' => 'studio'],
+    "Newborn"       => ['price' => 3500, 'category' => 'studio'],
 ];
 
-$price       = $prices[$_GET['service'] ?? ''] ?? 0;
-$downPayment = $price * 0.30;
+// The 5 fixed time slots studio bookings choose from.
+$studio_slots = ['9:00-10:00', '10:30-11:30', '1:00-2:00', '2:30-3:30', '4:00-5:00'];
+
+$service_key  = $_GET['service'] ?? '';
+$service_info = $prices[$service_key] ?? ['price' => 0, 'category' => 'event'];
+$price        = $service_info['price'];
+$category     = $service_info['category'];
+$is_studio    = ($category === 'studio');
+
+// Only the Pre-Birthday / Pre-Debut sessions are actually tied to a
+// celebrant's birthday — Studio Rental, Family Shoot, Graduation,
+// Maternity, and Newborn have no birthday to record.
+$birthdayRelatedServices = [
+    'Photo Studio Only — Package 1',
+    'Photo Studio Only — Package 2',
+    'Photo Studio Only — Package 3',
+    'Outdoor (Pre-Debut)',
+];
+$show_birthday_field = in_array($service_key, $birthdayRelatedServices, true);
+$downPayment  = $price * 0.30;
 
 // Pre-fill the date if the user picked one on the homepage first.
 $prefillDate = '';
@@ -42,28 +81,42 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-/* ── Real availability for the calendar ──────────────────────────────────
-   One booking per calendar day is enforced server-side in
-   process_booking.php, so the calendar below reflects that truthfully:
-   any non-cancelled booking in the next 6 months blocks that day. */
+/* ── Real availability for the calendar, scoped to THIS category ─────────
+   Studio and Events are tracked on separate calendars: up to 2 bookings
+   per day are allowed in EACH pool (two different people handle studio
+   vs. event bookings), enforced server-side in process_booking.php. A
+   date shows as "fully booked" here only once this category has reached
+   2 bookings on it — a date with 2 studio bookings can still be booked
+   for a wedding, and vice versa. */
 $horizon_start = date('Y-m-d');
 $horizon_end   = date('Y-m-d', strtotime('+6 months'));
 
 $booked_stmt = $conn->prepare("
-    SELECT event_date
+    SELECT event_date, event_time
     FROM   bookings
     WHERE  event_date BETWEEN ? AND ?
+    AND    category = ?
     AND    status != 'Cancelled'
 ");
-$booked_stmt->bind_param('ss', $horizon_start, $horizon_end);
+$booked_stmt->bind_param('sss', $horizon_start, $horizon_end, $category);
 $booked_stmt->execute();
 $booked_result = $booked_stmt->get_result();
 
-$booked_dates = [];
+$bookings_per_date = [];   // date => count, this category only
+$taken_slots_per_date = [];  // date => [slot, slot, ...] — studio only
 while ($row = $booked_result->fetch_assoc()) {
-    $booked_dates[] = $row['event_date'];
+    $d = $row['event_date'];
+    $bookings_per_date[$d] = ($bookings_per_date[$d] ?? 0) + 1;
+    if ($is_studio) {
+        $taken_slots_per_date[$d][] = $row['event_time'];
+    }
 }
-$booked_dates_json = json_encode(array_values($booked_dates));
+
+// A date is "fully booked" on the calendar once this category has 2.
+$booked_dates = array_keys(array_filter($bookings_per_date, fn($c) => $c >= 2));
+$booked_dates_json     = json_encode(array_values($booked_dates));
+$taken_slots_json      = json_encode($taken_slots_per_date);
+$studio_slots_json     = json_encode($studio_slots);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -100,9 +153,9 @@ $booked_dates_json = json_encode(array_values($booked_dates));
         </div>
         <div class="admin-chip">
             <div class="admin-avatar" aria-hidden="true">
-                <?= strtoupper(substr($_SESSION['user']['full_name'], 0, 1)) ?>
+                <?= strtoupper(substr($displayName, 0, 1)) ?>
             </div>
-            <span><?php echo htmlspecialchars($_SESSION['user']['full_name']); ?></span>
+            <span><?php echo htmlspecialchars($displayName); ?></span>
         </div>
     </div>
 
@@ -167,16 +220,35 @@ $booked_dates_json = json_encode(array_values($booked_dates));
                 <p class="cal-error" id="calError" hidden>Please select an available date.</p>
             </div>
 
+            <?php if ($is_studio): ?>
+            <div class="form-group">
+                <label>
+                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Time to Book — choose your time slot
+                </label>
+                <div class="slot-grid" id="slotGrid">
+                    <?php foreach ($studio_slots as $slot): ?>
+                        <button type="button" class="slot-btn" data-slot="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <small class="field-hint">Slots already taken on your selected date are grayed out. Two studio sessions can be booked per day.</small>
+                <input type="hidden" id="event_time" name="event_time" required>
+                <p class="cal-error" id="slotError" hidden>Please select a date and an available time slot.</p>
+            </div>
+            <?php else: ?>
             <div class="form-group">
                 <label for="event_time">
-                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Event Time
+                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Wedding Time
                 </label>
                 <input
                     type="time"
                     id="event_time"
                     name="event_time"
                     required>
+                <small class="field-hint">Up to 2 events can be booked per day.</small>
             </div>
+            <?php endif; ?>
 
         </div>
 
@@ -223,17 +295,70 @@ $booked_dates_json = json_encode(array_values($booked_dates));
                 </div>
             </div>
 
+            <?php if ($is_studio): ?>
+            <!-- ═══ STUDIO SHOOT FIELDS ═══ -->
+            <input type="hidden" id="location" name="location" value="Rewind Studio and Prints — main studio">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="phone_display">
+                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number
+                    </label>
+                    <div class="phone-field" id="phoneField">
+                        <span class="phone-prefix"><i class="fas fa-phone-flip" aria-hidden="true"></i>+63</span>
+                        <input type="tel" id="phone_display" class="phone-input" inputmode="numeric"
+                               autocomplete="tel-national" maxlength="12" placeholder="917 123 4567"
+                               aria-describedby="phoneHint" required>
+                        <i class="fas phone-status-icon" id="phoneStatusIcon" aria-hidden="true"></i>
+                    </div>
+                    <small class="field-hint" id="phoneHint">We'll only use this to reach you about your booking.</small>
+                    <input type="hidden" id="phone" name="phone">
+                </div>
+
+                <div class="form-group">
+                    <label for="shoot_type"><i class="fas fa-camera" style="color:#000000;margin-right:6px;"></i>Shoot Type</label>
+                    <input type="text" id="shoot_type" name="shoot_type" placeholder="e.g. Pre-Debut, Family, Maternity" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="celebrant_name">Name of Celebrant</label>
+                    <input type="text" id="celebrant_name" name="celebrant_name" placeholder="Full name (if applicable)">
+                </div>
+                <div class="form-group">
+                    <label for="celebrant_nickname">Nickname of Celebrant</label>
+                    <input type="text" id="celebrant_nickname" name="celebrant_nickname" placeholder="Nickname">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="family_count">Total # of Family (max 5 pax)</label>
+                    <input type="number" id="family_count" name="family_count" min="1" placeholder="e.g. 4">
+                    <small class="field-hint">Extra person: +₱100 each. 3 years old and below shoot free.</small>
+                </div>
+                <?php if ($show_birthday_field): ?>
+                <div class="form-group">
+                    <label for="celebrant_birthday">Birthday</label>
+                    <input type="date" id="celebrant_birthday" name="celebrant_birthday">
+                </div>
+                <?php endif; ?>
+            </div>
+
+            <div class="form-group">
+                <label for="theme"><i class="fas fa-palette" style="color:#000000;margin-right:6px;"></i>Theme</label>
+                <input type="text" id="theme" name="theme" placeholder="e.g. Rustic, Pastel, Studio Classic">
+            </div>
+
+            <?php else: ?>
+            <!-- ═══ WEDDING / EVENT FIELDS ═══ -->
             <div class="form-row">
                 <div class="form-group">
                     <label for="location">
-                        <i class="fas fa-location-dot" style="color: #000000;margin-right:6px;"></i>Event Location
+                        <i class="fas fa-location-dot" style="color: #000000;margin-right:6px;"></i>Venue / Address
                     </label>
-                    <input
-                        type="text"
-                        id="location"
-                        name="location"
-                        placeholder="Enter the venue or address"
-                        required>
+                    <input type="text" id="location" name="location" placeholder="Enter the venue or address" required>
                 </div>
 
                 <div class="form-group">
@@ -241,27 +366,50 @@ $booked_dates_json = json_encode(array_values($booked_dates));
                         <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number
                     </label>
                     <div class="phone-field" id="phoneField">
-                        <span class="phone-prefix">
-                            <i class="fas fa-phone-flip" aria-hidden="true"></i>+63
-                        </span>
-                        <input
-                            type="tel"
-                            id="phone_display"
-                            class="phone-input"
-                            inputmode="numeric"
-                            autocomplete="tel-national"
-                            maxlength="12"
-                            placeholder="917 123 4567"
-                            aria-describedby="phoneHint"
-                            required>
+                        <span class="phone-prefix"><i class="fas fa-phone-flip" aria-hidden="true"></i>+63</span>
+                        <input type="tel" id="phone_display" class="phone-input" inputmode="numeric"
+                               autocomplete="tel-national" maxlength="12" placeholder="917 123 4567"
+                               aria-describedby="phoneHint" required>
                         <i class="fas phone-status-icon" id="phoneStatusIcon" aria-hidden="true"></i>
                     </div>
-                    <small class="field-hint" id="phoneHint">
-                        We'll only use this to reach you about your booking.
-                    </small>
+                    <small class="field-hint" id="phoneHint">We'll only use this to reach you about your booking.</small>
                     <input type="hidden" id="phone" name="phone">
                 </div>
             </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="client_address">Address</label>
+                    <input type="text" id="client_address" name="client_address" placeholder="Your home address">
+                </div>
+                <div class="form-group">
+                    <label for="coordination_name">Coordination Name <span style="font-weight:400;">(if booked through a coordinator)</span></label>
+                    <input type="text" id="coordination_name" name="coordination_name" placeholder="Optional">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="event_type">Event</label>
+                    <input type="text" id="event_type" name="event_type" placeholder="e.g. Ceremony &amp; Reception">
+                </div>
+                <div class="form-group">
+                    <label for="church">Church</label>
+                    <input type="text" id="church" name="church" placeholder="Church name">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="reception">Reception</label>
+                    <input type="text" id="reception" name="reception" placeholder="Reception venue">
+                </div>
+                <div class="form-group">
+                    <label for="prenup_info">Prenup (if any)</label>
+                    <input type="text" id="prenup_info" name="prenup_info" placeholder="Date/location, if you have one booked">
+                </div>
+            </div>
+            <?php endif; ?>
 
             <div class="form-group">
                 <label for="notes">
@@ -360,6 +508,7 @@ $booked_dates_json = json_encode(array_values($booked_dates));
                         hiddenDate.value = dateStr;
                         errorMsg.hidden = true;
                         render();
+                        window.refreshSlotAvailability?.(dateStr);
                     });
                 }
 
@@ -402,8 +551,55 @@ $booked_dates_json = json_encode(array_values($booked_dates));
                 e.preventDefault();
                 errorMsg.hidden = false;
                 document.querySelector('.calendar-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            const slotHidden = document.getElementById('event_time');
+            const slotErrorEl = document.getElementById('slotError');
+            if (slotErrorEl && slotHidden && !slotHidden.value) {
+                e.preventDefault();
+                slotErrorEl.hidden = false;
+                document.getElementById('slotGrid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         });
+    })();
+
+    // ── Time slot picker (studio bookings only) ─────────────────────────
+    (function () {
+        const slotGrid = document.getElementById('slotGrid');
+        if (!slotGrid) return; // this is a wedding/event booking — no fixed slots
+
+        const takenSlotsPerDate = <?= $taken_slots_json ?: '{}' ?>;
+        const hiddenTime = document.getElementById('event_time');
+        const hiddenDateEl = document.getElementById('event_date');
+        const slotError = document.getElementById('slotError');
+        const buttons = Array.from(slotGrid.querySelectorAll('.slot-btn'));
+
+        function refresh(dateStr) {
+            const taken = new Set(takenSlotsPerDate[dateStr] || []);
+            buttons.forEach((btn) => {
+                const slot = btn.dataset.slot;
+                const isTaken = taken.has(slot);
+                btn.disabled = isTaken;
+                btn.classList.toggle('slot-btn--taken', isTaken);
+                if (isTaken && btn.classList.contains('slot-btn--selected')) {
+                    btn.classList.remove('slot-btn--selected');
+                    hiddenTime.value = '';
+                }
+            });
+        }
+
+        buttons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (btn.disabled) return;
+                buttons.forEach((b) => b.classList.remove('slot-btn--selected'));
+                btn.classList.add('slot-btn--selected');
+                hiddenTime.value = btn.dataset.slot;
+                if (slotError) slotError.hidden = true;
+            });
+        });
+
+        window.refreshSlotAvailability = refresh;
+        if (hiddenDateEl.value) refresh(hiddenDateEl.value);
     })();
 
     // ── Phone field: live formatting + validation ──────────────────────

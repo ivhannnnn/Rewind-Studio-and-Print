@@ -9,8 +9,136 @@ $current = basename($_SERVER['PHP_SELF']);
 // NOTE: Move this to a `services` DB table and replace with mysqli_query()
 //       to let admins manage services without editing code.
 
+// ═══════════════════════════════════════════════════════════════════════════
+// STUDIO SERVICES — in-studio / personal sessions
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Pre-Birthday (pre-debut) portrait sessions — studio + outdoor tiers
+$preBirthdayPackages = [
+    [
+        'name'     => 'Photo Studio Only — Package 1',
+        'tier'     => 'Pre-Debut · Studio',
+        'icon'     => '📸',
+        'price'    => 3500,
+        'features' => [
+            '1 Hour Session',
+            '2 Plain Backdrops',
+            '2 Outfits (provided by client)',
+        ],
+    ],
+    [
+        'name'     => 'Photo Studio Only — Package 2',
+        'tier'     => 'Pre-Debut · Studio',
+        'icon'     => '📸',
+        'price'    => 4500,
+        'features' => [
+            '1 Hour Session',
+            '1 Plain Backdrop',
+            '1 Creative Shot (dark set with projection lights)',
+            '2 Outfits (provided by client)',
+        ],
+    ],
+    [
+        'name'     => 'Photo Studio Only — Package 3',
+        'tier'     => 'Pre-Debut · Studio',
+        'icon'     => '📸',
+        'price'    => 5500,
+        'features' => [
+            '1 Hour 30 Minute Session',
+            '1 Plain + 1 Theme Backdrop (simple set-up only)',
+            '2 Outfits (provided by client)',
+        ],
+        'note' => 'Must be booked at least 20–30 days before the shoot.',
+    ],
+    [
+        'name'     => 'Outdoor (Pre-Debut)',
+        'tier'     => 'Pre-Debut · Outdoor',
+        'icon'     => '🌿',
+        'price'    => 7500,
+        'features' => [
+            '3 Locations and Outfits',
+            '3–5 Hour Session (not a whole-day shoot)',
+            'USB Flash Drive',
+        ],
+    ],
+];
+
+// Family shoot — simple flat tiers, not a "book a package" tier card
+$familyShootPackages = [
+    [
+        'name'  => 'Quick Session',
+        'price' => 2200,
+        'desc'  => '20-minute studio session with 20 enhanced photos.',
+    ],
+    [
+        'name'  => 'Full Session',
+        'price' => 3500,
+        'desc'  => '1-hour studio session with 80–100 enhanced photos.',
+    ],
+];
+$familyShootNote = 'Package covers a maximum of 5 pax. Extra person: +₱100 each. Children 3 years old and below shoot free of charge.';
+
+// À la carte studio services — sample starting rates shown to enable booking
+$studioAlaCarte = [
+    [
+        'name'  => 'Studio Rental',
+        'desc'  => 'Rent our studio space and lighting set-up for your own shoot.',
+        'price' => 1000,
+        'icon'  => '🏠',
+    ],
+    [
+        'name'  => 'Maternity',
+        'desc'  => 'Gentle, elegant portraits celebrating this chapter before baby arrives.',
+        'price' => 3000,
+        'icon'  => '🤰',
+    ],
+    [
+        'name'  => 'Newborn',
+        'desc'  => 'Soft, safe newborn portraits. Edited photos may take up to 1 month to release.',
+        'price' => 3500,
+        'icon'  => '👶',
+    ],
+];
+
+// ═══════════════════════════════════════════════════════════════════════════
+// EVENTS SERVICES — full event-day coverage
+// ═══════════════════════════════════════════════════════════════════════════
+
 // Wedding photo + video packages (see wedding-packages-reference.jpg)
+// Ordered highest price to lowest, per request.
 $weddingPackages = [
+    [
+        'name'     => 'Platinum Package',
+        'tier'     => 'Prenup + Wedding Day + Video',
+        'icon'     => '👑',
+        'price'    => 38999,
+        'popular'  => true,
+        'features' => [
+            'Prenup Photoshoot',
+            'Prenup Video',
+            'Wedding Day Photoshoot',
+            'Wedding Video — Same Day Edit Highlights',
+            'Full Video, Ceremony to Reception',
+            '2 Photographers on wedding day',
+            'USB Flash Drive',
+        ],
+        'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
+    ],
+    [
+        'name'     => 'Gold Package',
+        'tier'     => 'Prenup + Wedding Day',
+        'icon'     => '💛',
+        'price'    => 32999,
+        'features' => [
+            'Prenup Photoshoot',
+            'Wedding Day Photoshoot',
+            'Wedding Video — Same Day Edit Highlights',
+            'Full Video, Ceremony to Reception',
+            '2 Photographers on wedding day',
+            'USB Flash Drive',
+        ],
+        'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
+    ],
     [
         'name'     => 'Silver Package',
         'tier'     => 'Wedding Day Only',
@@ -25,47 +153,17 @@ $weddingPackages = [
         ],
         'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
     ],
-    [
-        'name'     => 'Gold Package',
-        'tier'     => 'Prenup + Wedding Day',
-        'icon'     => '💛',
-        'price'    => 32999,
-        'popular'  => true,
-        'features' => [
-            'Prenup Photoshoot',
-            'Wedding Day Photoshoot',
-            'Wedding Video — Same Day Edit Highlights',
-            'Full Video, Ceremony to Reception',
-            '2 Photographers on wedding day',
-            'USB Flash Drive',
-        ],
-        'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
-    ],
-    [
-        'name'     => 'Platinum Package',
-        'tier'     => 'Prenup + Wedding Day + Video',
-        'icon'     => '👑',
-        'price'    => 38999,
-        'features' => [
-            'Prenup Photoshoot',
-            'Prenup Video',
-            'Wedding Day Photoshoot',
-            'Wedding Video — Same Day Edit Highlights',
-            'Full Video, Ceremony to Reception',
-            '2 Photographers on wedding day',
-            'USB Flash Drive',
-        ],
-        'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
-    ],
 ];
 
 // Prenup / portrait photo packages (see portrait-packages-reference.jpg)
+// Already highest to lowest: Diamond > Pearl > Amethyst.
 $portraitPackages = [
     [
         'name'     => 'Diamond Package',
         'tier'     => 'Prenup and Wedding Day',
         'icon'     => '💎',
         'price'    => 19999,
+        'popular'  => true,
         'features' => [
             'Prenup Photoshoot',
             'Wedding Photo Coverage',
@@ -81,7 +179,6 @@ $portraitPackages = [
         'tier'     => 'On The Day',
         'icon'     => '🤍',
         'price'    => 14499,
-        'popular'  => true,
         'features' => [
             'Wedding Photo Coverage',
             '2 Photographers',
@@ -107,37 +204,109 @@ $portraitPackages = [
     ],
 ];
 
-// Other à la carte services
-$services = [
+// Debut — on-the-day (and pre-debut combo) photo & video packages.
+// Ordered highest to lowest.
+$debutNote = 'Food, transportation, and accommodation are not included in the package. Any other items or services not explicitly mentioned are also excluded from the package.';
+$debutPackages = [
     [
-        'name'  => 'Debut',
-        'desc'  => 'Celebrate your 18th birthday with elegant portraits and a personalised highlight reel.',
-        'price' => 8000,
-        'icon'  => '🌸',
+        'name'     => 'Gen Beta',
+        'tier'     => 'Pre-Debut Photo & Video + On-the-Day',
+        'icon'     => '👑',
+        'price'    => 36499,
+        'features' => [
+            'Pre-Debut Photoshoot',
+            'Pre-Debut Video',
+            'On-the-Day Debut Photoshoot',
+            'Photo Highlights within 4 days',
+            'Video Highlights (SDE)',
+            'Full Video',
+            '16GB Flashdrive',
+        ],
+        'note' => $debutNote,
     ],
+    [
+        'name'     => 'Gen Alpha',
+        'tier'     => 'Pre-Debut Photo + On-the-Day',
+        'icon'     => '💫',
+        'price'    => 30499,
+        'features' => [
+            'Pre-Debut Photoshoot',
+            'On-the-Day Debut Photoshoot',
+            'Photo Highlights within 4 days',
+            'Video Highlights (SDE)',
+            'Full Video',
+            '16GB Flashdrive',
+        ],
+        'note' => $debutNote,
+    ],
+    [
+        'name'     => 'Gen Z',
+        'tier'     => 'On-the-Day Only',
+        'icon'     => '🌸',
+        'price'    => 27499,
+        'features' => [
+            'On-the-Day Debut Photoshoot',
+            'Photo Highlights within 4 days',
+            'Video Highlights (SDE)',
+            'Full Video',
+            '16GB Flashdrive',
+        ],
+        'note' => $debutNote,
+    ],
+];
+
+// Anything left over that isn't part of a category above yet
+$services = [
     [
         'name'  => 'Graduation',
         'desc'  => 'Professional graduation photoshoot and coverage to mark your milestone.',
         'price' => 3000,
         'icon'  => '🎓',
     ],
-    [
-        'name'  => 'Pre-Birthday',
-        'desc'  => 'Creative themed photoshoots tailored to your personality and style.',
-        'price' => 3500,
-        'icon'  => '🎂',
-    ],
 ];
  
-// ── Calendar events query ─────────────────────────────────────────────────────
-// Keyed by date (Y-m-d) since the booking rules only ever allow one active
-// booking per date — this is what the custom calendar grid below reads from.
+// ── Calendar / availability data ────────────────────────────────────────────
+// Studio and Events are shown on two SEPARATE calendars here, because they
+// don't share the same booking rules:
+//   - Studio: up to 2 sessions/day, chosen from 5 fixed time slots. A date
+//     can still have open slots even after one studio booking exists, so we
+//     need per-slot availability, not just a booked/available flag.
+//   - Events: up to 2 bookings/day, free-form time (no fixed slots), so a
+//     simple day-level booked/available view (with the existing detail
+//     modal) is enough.
+// (Mirrors the same category-scoped logic used in book.php.)
+
+$studio_slots = ['9:00-10:00', '10:30-11:30', '1:00-2:00', '2:30-3:30', '4:00-5:00'];
+
+$studioBookingsPerDate   = [];   // date => count of studio bookings, this pool only
+$studioTakenSlotsPerDate = [];   // date => [slot, slot, ...]
+
+$studioQuery = mysqli_query($conn, "
+    SELECT event_date, event_time
+    FROM bookings
+    WHERE category = 'studio' AND status != 'Cancelled'
+");
+
+if (!$studioQuery) {
+    error_log("Studio calendar query failed: " . mysqli_error($conn));
+} else {
+    while ($row = mysqli_fetch_assoc($studioQuery)) {
+        $dateKey = date('Y-m-d', strtotime($row['event_date']));
+        $studioBookingsPerDate[$dateKey] = ($studioBookingsPerDate[$dateKey] ?? 0) + 1;
+        $studioTakenSlotsPerDate[$dateKey][] = $row['event_time'];
+    }
+}
+
+// A studio date is fully booked once both daily sessions are taken.
+$studioFullyBookedDates = array_keys(array_filter($studioBookingsPerDate, fn($c) => $c >= 2));
+
 $eventsByDate = [];
 
 $eventsQuery = mysqli_query($conn, "
     SELECT event_date, service_name, status
     FROM bookings
-    WHERE status IN ('Approved', 'Confirmed', 'Completed')
+    WHERE category != 'studio'
+    AND status IN ('Approved', 'Confirmed', 'Completed')
 ");
 
 if (!$eventsQuery) {
@@ -230,6 +399,127 @@ if (!$eventsQuery) {
             background: #ffffff !important;
             border: 1px solid #000000;
         }
+
+        /* ── Category tabs ────────────────────────────────────────────────── */
+        .category-tabs {
+            display: flex;
+            gap: 10px;
+            margin: 0 0 28px;
+            flex-wrap: wrap;
+        }
+        .category-tab {
+            flex: 1 1 200px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 20px;
+            border-radius: 999px;
+            border: 1.5px solid #000000;
+            background: #ffffff;
+            color: #000000;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+        }
+        .category-tab:hover { transform: translateY(-2px); }
+        .category-tab.active { background: #000000; color: #ffffff; }
+
+        /* ── Accordion (Wedding / Debut) ──────────────────────────────────── */
+        .accordion-section { padding: 0; overflow: visible; margin-bottom: 22px; }
+        .accordion-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            background: #ffffff;
+            border: 1px solid #000000;
+            border-top: 2px solid #000000;
+            border-radius: var(--radius-lg);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            cursor: pointer;
+            padding: 26px 28px;
+            text-align: left;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .accordion-header:hover,
+        .accordion-header:focus-visible {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 24px rgba(0,0,0,0.18);
+        }
+        .accordion-header[aria-expanded="true"] {
+            border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+            box-shadow: none;
+        }
+
+        .accordion-header-left {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+        .accordion-icon-badge {
+            flex-shrink: 0;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: 1.5px solid #000000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+        }
+        .accordion-header .section-heading {
+            margin: 0;
+            padding: 0;
+            text-align: left;
+        }
+        .accordion-header .section-heading h2 {
+            font-size: 1.35rem;
+        }
+        .accordion-header .section-heading p {
+            margin-top: 4px;
+        }
+        .accordion-tap-hint {
+            font-weight: 600;
+            font-size: 0.8rem;
+            letter-spacing: 0.02em;
+        }
+
+        .accordion-caret {
+            font-size: 1.1rem;
+            transition: transform 0.25s ease;
+            flex-shrink: 0;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid #000000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .accordion-header[aria-expanded="true"] .accordion-caret { transform: rotate(180deg); }
+
+        .accordion-body {
+            max-height: 0;
+            overflow: hidden;
+            background: #ffffff;
+            border: 1px solid #000000;
+            border-top: none;
+            border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+            transition: max-height 0.35s ease;
+        }
+        .accordion-body.open { max-height: 20000px; box-shadow: 0 10px 24px rgba(0,0,0,0.18); }
+        .accordion-body-inner { padding: 4px 24px 28px; }
+
+        .package-group-title {
+            font-family: 'Poppins', serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin: 24px 0 14px;
+        }
+        .package-group-title:first-child { margin-top: 0; }
     </style>
 </head>
 <body>
@@ -269,10 +559,10 @@ if (!$eventsQuery) {
         <?php endif; ?>
     </div>
 
-<!-- ═══════════════════════════ PACKAGE HELPER ═══════════════════════════════ -->
+<!-- ═══════════════════════════ PACKAGE HELPERS ══════════════════════════════ -->
 <?php
 /**
- * Renders one tiered package card (used for both wedding & portrait groups).
+ * Renders one tiered package card (used for wedding, portrait & debut groups).
  */
 function render_package_card(array $pkg, bool $loggedIn): void {
     $downpayment = $pkg['price'] * 0.30;
@@ -335,115 +625,270 @@ function render_package_card(array $pkg, bool $loggedIn): void {
     </div>
     <?php
 }
-$loggedIn = isset($_SESSION['user']);
-?>
 
-<!-- ═══════════════════════════ WEDDING PACKAGES ════════════════════════════ -->
-<section class="package-section">
-    <div class="section-heading">
-        <h2>Photo &amp; Video Wedding Packages</h2>
-        <p>Choose the coverage that fits your big day.</p>
-    </div>
-
-    <div class="services">
-        <?php foreach ($weddingPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
-    </div>
-
-    <p class="fee-notice">
-        <i class="fas fa-circle-info" aria-hidden="true"></i>
-        We charge an out-of-town fee (OOTF) based on location distance. Transportation and OOTF are
-        separate charges, as the OOTF serves as compensation for the shooters' travel time.
-        Transportation, food entrances, and similar costs are not included in the package.
-    </p>
-</section>
-
-<!-- ═══════════════════════════ PRENUP / PORTRAIT PACKAGES ══════════════════ -->
-<section class="package-section">
-    <div class="section-heading">
-        <h2>Prenup &amp; Portrait Packages</h2>
-        <p>Diamond, Pearl, and Amethyst — photo-only coverage options.</p>
-    </div>
-
-    <div class="services">
-        <?php foreach ($portraitPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
-    </div>
-</section>
-
-<!-- ═══════════════════════════ OTHER SERVICES ══════════════════════════════ -->
-<section class="package-section">
-    <div class="section-heading">
-        <h2>Other Services</h2>
-        <p>À la carte shoots for every milestone.</p>
-    </div>
-
-    <div class="services">
-        <?php foreach ($services as $service):
-            $downpayment = $service['price'] * 0.30;
-        ?>
-        <div class="card">
-
-            <div class="service-header">
-                <div>
-                    <span class="service-icon" aria-hidden="true"><?= $service['icon'] ?></span>
-                    <h2><?= htmlspecialchars($service['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-                    <span class="status-badge">Available</span>
-                </div>
+/**
+ * Renders one à la carte service card. If price is null, shows "Contact for
+ * pricing" and links to the Contact page instead of the booking flow, since
+ * there's no set rate yet to build a down payment / booking around.
+ */
+function render_alacarte_card(array $item, bool $loggedIn): void {
+    $hasPrice    = isset($item['price']) && $item['price'] !== null;
+    $downpayment = $hasPrice ? $item['price'] * 0.30 : 0;
+    ?>
+    <div class="card">
+        <div class="service-header">
+            <div>
+                <span class="service-icon" aria-hidden="true"><?= $item['icon'] ?? '📷' ?></span>
+                <h2><?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?></h2>
+                <span class="status-badge">Available</span>
             </div>
+        </div>
 
-            <div class="service-body">
-                <p class="description">
-                    <?= htmlspecialchars($service['desc'], ENT_QUOTES, 'UTF-8') ?>
-                </p>
+        <div class="service-body">
+            <?php if (!empty($item['desc'])): ?>
+                <p class="description"><?= htmlspecialchars($item['desc'], ENT_QUOTES, 'UTF-8') ?></p>
+            <?php endif; ?>
 
-                <div class="price-card">
+            <div class="price-card">
+                <?php if ($hasPrice): ?>
                     <small>Starting Price</small>
-                    <h3>₱<?= number_format($service['price'], 2) ?></h3>
+                    <h3>₱<?= number_format($item['price'], 2) ?></h3>
                     <div class="down-payment">
                         <span>Required Down Payment (30%)</span>
                         <strong>₱<?= number_format($downpayment, 2) ?></strong>
                     </div>
-                </div>
+                <?php else: ?>
+                    <small>Pricing</small>
+                    <h3>Contact for rates</h3>
+                <?php endif; ?>
+            </div>
+        </div>
 
-                <!-- Workflow steps — decorative/informational only, not user-specific -->
-                <div class="workflow" aria-label="Booking process">
-                    <div class="step">
-                        <span aria-hidden="true">1.</span> Submit Booking
-                    </div>
-                    <div class="step">
-                        <span aria-hidden="true">2.</span> Admin Approval
-                    </div>
-                    <div class="step">
-                        <span aria-hidden="true">3.</span> Pay Down Payment
-                    </div>
-                    <div class="step">
-                        <span aria-hidden="true">4.</span> Booking Confirmed
+        <?php if (!$hasPrice): ?>
+            <a href="contact.php" class="btn">Ask About Rates</a>
+        <?php elseif ($loggedIn): ?>
+            <a href="book.php?service=<?= urlencode($item['name']) ?>"
+               class="btn"
+               title="Book <?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>">
+                Book Appointment
+            </a>
+        <?php else: ?>
+            <a href="login.php" class="btn">Login to Book</a>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+$loggedIn = isset($_SESSION['user']);
+?>
+
+<!-- ═══════════════════════════ CATEGORY TABS ════════════════════════════════ -->
+<div class="category-tabs" role="tablist" aria-label="Service categories">
+    <button type="button" class="category-tab active" id="tabStudio" role="tab"
+            aria-selected="true" aria-controls="panelStudio">
+        <i class="fas fa-camera-retro" aria-hidden="true"></i> Studio Services
+    </button>
+    <button type="button" class="category-tab" id="tabEvents" role="tab"
+            aria-selected="false" aria-controls="panelEvents">
+        <i class="fas fa-champagne-glasses" aria-hidden="true"></i> Events Services
+    </button>
+</div>
+
+<!-- ═══════════════════════════ STUDIO SERVICES PANEL ════════════════════════ -->
+<div class="category-panel" id="panelStudio" role="tabpanel" aria-labelledby="tabStudio">
+
+    <section class="package-section">
+        <div class="section-heading">
+            <h2>Studio Rental, Maternity &amp; Newborn</h2>
+            <p>À la carte studio sessions.</p>
+        </div>
+        <div class="services">
+            <?php foreach ($studioAlaCarte as $item): render_alacarte_card($item, $loggedIn); endforeach; ?>
+            <?php foreach ($services as $item): render_alacarte_card($item, $loggedIn); endforeach; ?>
+        </div>
+    </section>
+
+    <section class="package-section">
+        <div class="section-heading">
+            <h2>Pre-Birthdays (Pre-Debut)</h2>
+            <p>Studio and outdoor portrait sessions ahead of the big day.</p>
+        </div>
+        <div class="services">
+            <?php foreach ($preBirthdayPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
+        </div>
+    </section>
+
+    <section class="package-section">
+        <div class="section-heading">
+            <h2>Family Shoot</h2>
+            <p>Simple, relaxed portraits with the whole family.</p>
+        </div>
+        <div class="services">
+            <?php foreach ($familyShootPackages as $fam):
+                $famDown = $fam['price'] * 0.30;
+            ?>
+            <div class="card">
+                <div class="service-header">
+                    <div>
+                        <span class="service-icon" aria-hidden="true">👨‍👩‍👧‍👦</span>
+                        <h2><?= htmlspecialchars($fam['name'], ENT_QUOTES, 'UTF-8') ?></h2>
+                        <span class="status-badge">Available</span>
                     </div>
                 </div>
+                <div class="service-body">
+                    <p class="description"><?= htmlspecialchars($fam['desc'], ENT_QUOTES, 'UTF-8') ?></p>
+                    <div class="price-card">
+                        <small>Package Price</small>
+                        <h3>₱<?= number_format($fam['price'], 2) ?></h3>
+                        <div class="down-payment">
+                            <span>Required Down Payment (30%)</span>
+                            <strong>₱<?= number_format($famDown, 2) ?></strong>
+                        </div>
+                    </div>
+                </div>
+                <?php if ($loggedIn): ?>
+                    <a href="book.php?service=<?= urlencode('Family Shoot — ' . $fam['name']) ?>" class="btn">Book Appointment</a>
+                <?php else: ?>
+                    <a href="login.php" class="btn">Login to Book</a>
+                <?php endif; ?>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <p class="fee-notice">
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            <?= htmlspecialchars($familyShootNote, ENT_QUOTES, 'UTF-8') ?>
+        </p>
+    </section>
+
+    <!-- ═══════════════════════ STUDIO AVAILABILITY CALENDAR ═══════════════════ -->
+    <section class="calendar-section" id="studioCalendarSection">
+        <h2>Studio Availability</h2>
+        <p class="calendar-subtitle">
+            Pick a date to see which time slots are still open. Up to 2 studio sessions can be booked per day.
+        </p>
+
+        <div class="cal-head">
+            <button type="button" class="cal-nav" id="studioCalPrev" aria-label="Previous month">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+            <div class="cal-month" id="studioCalMonth"></div>
+            <button type="button" class="cal-nav" id="studioCalNext" aria-label="Next month">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+
+        <div class="day-labels">
+            <span class="day-lbl">Sun</span>
+            <span class="day-lbl">Mon</span>
+            <span class="day-lbl">Tue</span>
+            <span class="day-lbl">Wed</span>
+            <span class="day-lbl">Thu</span>
+            <span class="day-lbl">Fri</span>
+            <span class="day-lbl">Sat</span>
+        </div>
+
+        <div class="cal-grid" id="studioCalGrid" role="grid" aria-label="Studio availability calendar"></div>
+
+        <hr class="cal-divider">
+
+        <div class="slot-availability" id="studioSlotAvailability">
+            <p class="sel-label" id="studioSlotHint">Select an available date above to see open time slots.</p>
+
+            <div class="slot-grid" id="studioSlotGrid" hidden>
+                <?php foreach ($studio_slots as $slot): ?>
+                    <div class="slot-btn slot-btn--display" data-slot="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>">
+                        <?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                <?php endforeach; ?>
             </div>
 
-            <?php if ($loggedIn): ?>
-                <a href="book.php?service=<?= urlencode($service['name']) ?>"
-                   class="btn"
-                   title="Book <?= htmlspecialchars($service['name'], ENT_QUOTES, 'UTF-8') ?>">
-                    Book Appointment
-                </a>
-            <?php else: ?>
-                <a href="login.php" class="btn">Login to Book</a>
-            <?php endif; ?>
-
+            <button type="button" class="cal-book-btn" id="studioCalBookBtn" hidden>
+                Book This Date
+            </button>
         </div>
-        <?php endforeach; ?>
-    </div>
-</section>
 
+        <div class="cal-legend" aria-label="Studio calendar colour legend">
+            <div class="leg-item">
+                <span class="leg-dot" style="background: #ffffff"></span>
+                Open slot
+            </div>
+            <div class="leg-item">
+                <span class="leg-dot" style="background: #000000"></span>
+                Taken slot
+            </div>
+        </div>
+    </section>
 
- 
-<!-- ═══════════════════════════ CALENDAR ════════════════════════════════════ -->
-<section class="calendar-section">
-    <h2>Booking Calendar</h2>
-    <p class="calendar-subtitle">
-        Click any date to check availability. Click a booked date for details.
-    </p>
+</div><!-- /#panelStudio -->
+
+<!-- ═══════════════════════════ EVENTS SERVICES PANEL ════════════════════════ -->
+<div class="category-panel" id="panelEvents" role="tabpanel" aria-labelledby="tabEvents" hidden>
+
+    <!-- Wedding — accordion, collapsed by default -->
+    <section class="package-section accordion-section">
+        <button type="button" class="accordion-header" id="accWeddingBtn"
+                aria-expanded="false" aria-controls="accWeddingBody">
+            <span class="accordion-header-left">
+                <span class="accordion-icon-badge" aria-hidden="true">💍</span>
+                <span class="section-heading">
+                    <h2><i class="fas fa-heart" aria-hidden="true"></i> Wedding</h2>
+                    <p class="accordion-tap-hint">Click to view all wedding photo &amp; video packages</p>
+                </span>
+            </span>
+            <span class="accordion-caret" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+        </button>
+
+        <div class="accordion-body" id="accWeddingBody" aria-hidden="true">
+            <div class="accordion-body-inner">
+
+                <h3 class="package-group-title">Photo &amp; Video Wedding Packages</h3>
+                <div class="services">
+                    <?php foreach ($weddingPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
+                </div>
+                <p class="fee-notice">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    We charge an out-of-town fee (OOTF) based on location distance. Transportation and OOTF are
+                    separate charges, as the OOTF serves as compensation for the shooters' travel time.
+                    Transportation, food entrances, and similar costs are not included in the package.
+                </p>
+
+                <h3 class="package-group-title">Prenup &amp; Portrait Packages</h3>
+                <div class="services">
+                    <?php foreach ($portraitPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Debut — accordion, collapsed by default -->
+    <section class="package-section accordion-section">
+        <button type="button" class="accordion-header" id="accDebutBtn"
+                aria-expanded="false" aria-controls="accDebutBody">
+            <span class="accordion-header-left">
+                <span class="accordion-icon-badge" aria-hidden="true">🥂</span>
+                <span class="section-heading">
+                    <h2><i class="fas fa-champagne-glasses" aria-hidden="true"></i> Debut</h2>
+                    <p class="accordion-tap-hint">Click to view all debut photo &amp; video packages</p>
+                </span>
+            </span>
+            <span class="accordion-caret" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+        </button>
+
+        <div class="accordion-body" id="accDebutBody" aria-hidden="true">
+            <div class="accordion-body-inner">
+                <div class="services">
+                    <?php foreach ($debutPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════ EVENTS BOOKING CALENDAR ═════════════════════════ -->
+    <section class="calendar-section">
+        <h2>Events Booking Calendar</h2>
+        <p class="calendar-subtitle">
+            Click any date to check availability. Click a booked date for details.
+        </p>
 
     <div class="cal-head">
         <button type="button" class="cal-nav" id="calPrev" aria-label="Previous month">
@@ -492,8 +937,10 @@ $loggedIn = isset($_SESSION['user']);
             Completed
         </div>
     </div>
-</section>
- 
+    </section>
+
+</div><!-- /#panelEvents -->
+
 <!-- ═══════════════════════════ EVENT MODAL ══════════════════════════════════ -->
 <div class="modal-overlay" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-box">
@@ -539,8 +986,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const serviceIcons = {
         'Silver Package': '💍', 'Gold Package': '💛', 'Platinum Package': '👑',
         'Diamond Package': '💎', 'Pearl Package': '🤍', 'Amethyst Package': '💜',
-        Debut: '🌸', Graduation: '🎓', 'Pre-Birthday': '🎂',
+        'Gen Z': '🌸', 'Gen Alpha': '💫', 'Gen Beta': '👑',
+        'Graduation': '🎓',
+        'Photo Studio Only — Package 1': '📸', 'Photo Studio Only — Package 2': '📸',
+        'Photo Studio Only — Package 3': '📸', 'Outdoor (Pre-Debut)': '🌿',
+        'Studio Rental': '🏠', 'Maternity': '🤰', 'Newborn': '👶',
     };
+    const defaultServiceIcon = '📷';
 
     const monthNames = [
         'January', 'February', 'March', 'April', 'May', 'June',
@@ -702,12 +1154,182 @@ document.addEventListener('DOMContentLoaded', function () {
     renderCalendar();
 });
 
+// ── Studio availability calendar (separate from the Events calendar above:
+//    shows open/taken TIME SLOTS per date, not just booked/available) ───────
+document.addEventListener('DOMContentLoaded', function () {
+    const grid = document.getElementById('studioCalGrid');
+    if (!grid) return; // studio panel not on this page
+
+    const bookingsPerDate   = <?php echo json_encode($studioBookingsPerDate, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    const takenSlotsPerDate = <?php echo json_encode($studioTakenSlotsPerDate, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    const studioSlots       = <?php echo json_encode($studio_slots, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+
+    const monthEl   = document.getElementById('studioCalMonth');
+    const prevBtn   = document.getElementById('studioCalPrev');
+    const nextBtn   = document.getElementById('studioCalNext');
+    const slotHint  = document.getElementById('studioSlotHint');
+    const slotGrid  = document.getElementById('studioSlotGrid');
+    const bookBtn   = document.getElementById('studioCalBookBtn');
+    const slotBtns  = Array.from(slotGrid.querySelectorAll('.slot-btn'));
+
+    const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    let viewYear  = today.getFullYear();
+    let viewMonth = today.getMonth();
+    let selectedDateStr = null;
+
+    function toDateStr(y, m, d) {
+        return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    // Show which of the 5 fixed slots are open vs. taken for a given date.
+    function showSlotsForDate(dateStr) {
+        selectedDateStr = dateStr;
+        const taken = new Set(takenSlotsPerDate[dateStr] || []);
+
+        slotHint.textContent = 'Slots for ' + new Date(dateStr + 'T00:00:00').toLocaleDateString('en-PH', {
+            weekday: 'long', month: 'long', day: 'numeric',
+        }) + ':';
+        slotGrid.hidden = false;
+
+        slotBtns.forEach((btn) => {
+            const isTaken = taken.has(btn.dataset.slot);
+            btn.classList.toggle('slot-btn--taken', isTaken);
+        });
+
+        bookBtn.hidden = false;
+    }
+
+    function resetSlots() {
+        selectedDateStr = null;
+        slotHint.textContent = 'Select an available date above to see open time slots.';
+        slotGrid.hidden = true;
+        bookBtn.hidden = true;
+    }
+
+    bookBtn.addEventListener('click', function () {
+        if (!selectedDateStr) return;
+        // Same hand-off pattern as the Events calendar: remember the date,
+        // then scroll up so the visitor can pick a studio package.
+        sessionStorage.setItem('rewind_selected_date', selectedDateStr);
+        document.querySelector('#panelStudio .services')?.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    function renderStudioCalendar() {
+        monthEl.textContent = `${monthNames[viewMonth]} ${viewYear}`;
+        grid.innerHTML = '';
+
+        const firstDay     = new Date(viewYear, viewMonth, 1);
+        const startWeekday = firstDay.getDay();
+        const daysInMonth  = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+        for (let i = 0; i < startWeekday; i++) {
+            const empty = document.createElement('div');
+            empty.className = 'cal-cell empty';
+            grid.appendChild(empty);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateStr  = toDateStr(viewYear, viewMonth, day);
+            const cellDate = new Date(viewYear, viewMonth, day);
+            cellDate.setHours(0, 0, 0, 0);
+
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell';
+            cell.textContent = day;
+            cell.setAttribute('role', 'gridcell');
+
+            const isPast        = cellDate < today;
+            const isToday       = cellDate.getTime() === today.getTime();
+            const bookedCount   = bookingsPerDate[dateStr] || 0;
+            const isFullyBooked = bookedCount >= 2;
+
+            if (isPast) {
+                cell.classList.add('past');
+            } else if (isFullyBooked) {
+                cell.classList.add('booked');
+                cell.title = 'Both studio sessions booked';
+            } else {
+                if (isToday) cell.classList.add('today');
+                if (dateStr === selectedDateStr) cell.classList.add('selected');
+                if (bookedCount > 0) {
+                    cell.title = `${studioSlots.length - bookedCount} of ${studioSlots.length} slots still open`;
+                }
+
+                cell.addEventListener('click', function () {
+                    grid.querySelectorAll('.cal-cell.selected').forEach((c) => c.classList.remove('selected'));
+                    cell.classList.add('selected');
+                    showSlotsForDate(dateStr);
+                });
+            }
+
+            grid.appendChild(cell);
+        }
+    }
+
+    prevBtn.addEventListener('click', function () {
+        viewMonth--;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        resetSlots();
+        renderStudioCalendar();
+    });
+
+    nextBtn.addEventListener('click', function () {
+        viewMonth++;
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        resetSlots();
+        renderStudioCalendar();
+    });
+
+    renderStudioCalendar();
+});
+
 const sidebarToggle = document.getElementById('sidebarToggle');
 const sidebarEl = document.getElementById('sidebar');
 sidebarToggle?.addEventListener('click', () => {
     const open = sidebarEl.classList.toggle('open');
     sidebarToggle.setAttribute('aria-expanded', open);
 });
+
+// ── Category tabs (Studio Services / Events Services) ──────────────────────
+(function () {
+    const tabs = {
+        tabStudio: document.getElementById('panelStudio'),
+        tabEvents: document.getElementById('panelEvents'),
+    };
+    Object.keys(tabs).forEach((tabId) => {
+        const btn = document.getElementById(tabId);
+        btn?.addEventListener('click', () => {
+            Object.keys(tabs).forEach((otherId) => {
+                const otherBtn = document.getElementById(otherId);
+                const panel = tabs[otherId];
+                const isActive = otherId === tabId;
+                otherBtn.classList.toggle('active', isActive);
+                otherBtn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                panel.hidden = !isActive;
+            });
+        });
+    });
+})();
+
+// ── Accordions (Wedding / Debut) ────────────────────────────────────────────
+(function () {
+    document.querySelectorAll('.accordion-header').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const body = document.getElementById(btn.getAttribute('aria-controls'));
+            const isOpen = btn.getAttribute('aria-expanded') === 'true';
+            btn.setAttribute('aria-expanded', String(!isOpen));
+            body.setAttribute('aria-hidden', String(isOpen));
+            body.classList.toggle('open', !isOpen);
+        });
+    });
+})();
 </script>
  
 </body>
