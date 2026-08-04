@@ -32,13 +32,9 @@ if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
 
 $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF-8');
 
-$unread_messages = (int) $conn->query(
-    "SELECT COUNT(*) as c FROM messages WHERE status='unread'"
-)->fetch_assoc()['c'];
-
-$new_contact_count = (int) $conn->query(
-    "SELECT COUNT(*) as c FROM contact_messages WHERE status='new'"
-)->fetch_assoc()['c'];
+/* ── Sidebar notification badges ($pending_bookings, $unread_messages,
+   $new_contact_count) ─────────────────────────────────────────────────── */
+include __DIR__ . "/notify_counts.php";
 
 // ── Reply, mark read/replied, or delete a message ───────────────────────
 $reply_error = '';
@@ -294,6 +290,11 @@ while ($r = $repliesResult->fetch_assoc()) {
             </a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
+                <?php if ($pending_bookings > 0): ?>
+                    <span class="badge" aria-label="<?= $pending_bookings ?> pending">
+                        <?= $pending_bookings ?>
+                    </span>
+                <?php endif; ?>
             </a>
             <a href="admin_payments.php">
                 <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
@@ -314,6 +315,11 @@ while ($r = $repliesResult->fetch_assoc()) {
             </a>
             <a href="admin_contact_messages.php" class="active">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
+                <?php if ($new_contact_count > 0): ?>
+                    <span class="badge" aria-label="<?= $new_contact_count ?> new">
+                        <?= $new_contact_count ?>
+                    </span>
+                <?php endif; ?>
             </a>
             <a href="logout.php" class="nav-logout">
                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span>

@@ -12,9 +12,9 @@ if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
     exit();
 }
 
-$unread_messages = (int) $conn->query(
-    "SELECT COUNT(*) as c FROM messages WHERE status='unread'"
-)->fetch_assoc()['c'];
+/* ── Sidebar notification badges ($pending_bookings, $unread_messages,
+   $new_contact_count) ─────────────────────────────────────────────────── */
+include __DIR__ . "/notify_counts.php";
 
 $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF-8');
 
@@ -142,7 +142,12 @@ $conversations = $conn->query("
         </div>
         <nav>
             <a href="admin_dashboard.php"><i class="fas fa-chart-line" aria-hidden="true"></i><span>Dashboard</span></a>
-            <a href="admin_bookings.php"><i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span></a>
+            <a href="admin_bookings.php">
+                <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
+                <?php if ($pending_bookings > 0): ?>
+                    <span class="badge" aria-label="<?= $pending_bookings ?> pending"><?= $pending_bookings ?></span>
+                <?php endif; ?>
+            </a>
             <a href="admin_payments.php"><i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span></a>
             <a href="admin_messages.php" class="active">
                 <i class="fas fa-envelope" aria-hidden="true"></i><span>Messages</span>
@@ -152,7 +157,12 @@ $conversations = $conn->query("
             </a>
             <a href="admin_users.php"><i class="fas fa-users" aria-hidden="true"></i><span>Users</span></a>
             <a href="admin_sales_report.php"><i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span></a>
-            <a href="admin_contact_messages.php"><i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span></a>
+            <a href="admin_contact_messages.php">
+                <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
+                <?php if ($new_contact_count > 0): ?>
+                    <span class="badge" aria-label="<?= $new_contact_count ?> new"><?= $new_contact_count ?></span>
+                <?php endif; ?>
+            </a>
             <a href="logout.php" class="nav-logout"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span></a>
         </nav>
     </aside>

@@ -41,7 +41,7 @@ $current = basename($_SERVER['PHP_SELF']);
     <link rel="stylesheet" href="theme.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rewind Studio and Prints</title>
+    <title>Rewind Studio and Print</title>
     <link rel="icon" type="image/jpeg" href="logo.jpg">
     <link rel="stylesheet" href="dashboard_v12.css">
     <link rel="stylesheet" href="index-extra.css">
@@ -63,7 +63,7 @@ $current = basename($_SERVER['PHP_SELF']);
             </button>
             <div>
                 <p class="topbar-eyebrow">Welcome to</p>
-                <h1 class="topbar-title">Rewind Studio and Prints</h1>
+                <h1 class="topbar-title">Rewind Studio and Print</h1>
             </div>
         </div>
         <a href="login.php" class="hero-btn topbar-login-btn">Login</a>
@@ -82,11 +82,10 @@ $current = basename($_SERVER['PHP_SELF']);
     <div class="hero-container">
 
         <div class="hero-content">
-            <h1>Your Memories.<br>Printed to Perfection.</h1>
+            <h1>Wind Back Your Memories</h1>
             <p>
-                Welcome to Rewind Studio and Prints — where we turn your favourite moments
-                into high-quality prints. Photo printing, tarpaulins, invitations,
-                and customised designs made with care and creativity.
+           Welcome to Rewind Studio — where unforgettable moments become timeless memories. We specialize in wedding and event photography and videography, along with professional studio portrait sessions, capturing every smile, emotion, and milestone with creativity and excellence.
+
             </p>
             <div class="hero-actions">
                 <a href="services.php" class="hero-btn">Explore Services</a>
@@ -95,7 +94,7 @@ $current = basename($_SERVER['PHP_SELF']);
         </div>
 
         <div class="hero-image">
-            <img src="logo.jpg" alt="Rewind Studio and Prints showcase">
+            <img src="logo.jpg" alt="Rewind Studio and Print showcase">
         </div>
 
     </div>
@@ -110,7 +109,7 @@ $current = basename($_SERVER['PHP_SELF']);
         <div class="portfolio-item">
             <img src="wedding.png" alt="Wedding photography sample by Rewind Studio">
             <div class="portfolio-text">
-                <h3>Wedding Photography</h3>
+                <h3>Wedding Video & Photography</h3>
                 <p>
                     Timeless and cinematic wedding coverage that captures every emotional
                     and beautiful moment of your special day.
@@ -119,9 +118,9 @@ $current = basename($_SERVER['PHP_SELF']);
         </div>
 
         <div class="portfolio-item">
-            <img src="new.png" alt="Studio and event coverage sample by Rewind Studio">
+            <img src="sample.jpg" alt="Studio and event coverage sample by Rewind Studio">
             <div class="portfolio-text">
-                <h3>Studio &amp; Event Coverage</h3>
+                <h3>Studio Photography Coverage</h3>
                 <p>
                     High-quality portraits, debuts, graduations, and events professionally
                     captured and printed by Rewind Studio.
@@ -134,7 +133,7 @@ $current = basename($_SERVER['PHP_SELF']);
 
 <!-- ═══════════════════════════ WHY CHOOSE US ════════════════════════════════ -->
 <section class="features">
-    <h2 class="section-title">Why Choose Rewind Studio and Prints?</h2>
+    <h2 class="section-title">Why Choose Rewind Studio and Print?</h2>
 
     <div class="features-grid">
 
@@ -242,7 +241,7 @@ $current = basename($_SERVER['PHP_SELF']);
 
         <div class="footer-section center">
             <h2>Rewind Studio and Prints</h2>
-            <p>Turning Your Moments Into Beautiful Prints.</p>
+            <p>Wind Back Your Memories<</p>
             <div class="social-icons">
                 <a href="https://www.facebook.com/rewindstudioandprint"
                    target="_blank"
@@ -262,7 +261,7 @@ $current = basename($_SERVER['PHP_SELF']);
     </div>
 
     <div class="footer-bottom">
-        <p>© <?php echo date('Y'); ?> Rewind Studio Prints. All Rights Reserved.</p>
+        <p>© <?php echo date('Y'); ?> Rewind Studio and Print. All Rights Reserved.</p>
     </div>
 </footer>
 

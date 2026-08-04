@@ -38,12 +38,14 @@ $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF
 
 /* ── Stats (single query is cheaper but keeping individual for clarity) ── */
 $total_bookings    = (int) $conn->query("SELECT COUNT(*) as c FROM bookings")->fetch_assoc()['c'];
-$pending_bookings  = (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Pending'")->fetch_assoc()['c'];
 $confirmed_bookings= (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Confirmed'")->fetch_assoc()['c'];
 $completed_bookings= (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Completed'")->fetch_assoc()['c'];
 $rejected_bookings = (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Rejected'")->fetch_assoc()['c'];
 $total_users       = (int) $conn->query("SELECT COUNT(*) as c FROM users")->fetch_assoc()['c'];
-$unread_messages   = (int) $conn->query("SELECT COUNT(*) as c FROM messages WHERE status='unread'")->fetch_assoc()['c'];
+
+/* Sidebar notification badges — $pending_bookings, $unread_messages,
+   $new_contact_count (shared with every other admin page) */
+include __DIR__ . "/notify_counts.php";
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -76,6 +78,11 @@ $unread_messages   = (int) $conn->query("SELECT COUNT(*) as c FROM messages WHER
             </a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
+                <?php if ($pending_bookings > 0): ?>
+                    <span class="badge" aria-label="<?= $pending_bookings ?> pending">
+                        <?= $pending_bookings ?>
+                    </span>
+                <?php endif; ?>
             </a>
             <a href="admin_payments.php">
                 <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
@@ -96,6 +103,11 @@ $unread_messages   = (int) $conn->query("SELECT COUNT(*) as c FROM messages WHER
             </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
+                <?php if ($new_contact_count > 0): ?>
+                    <span class="badge" aria-label="<?= $new_contact_count ?> new">
+                        <?= $new_contact_count ?>
+                    </span>
+                <?php endif; ?>
             </a>
             <a href="logout.php" class="nav-logout">
                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span>
@@ -213,6 +225,9 @@ $unread_messages   = (int) $conn->query("SELECT COUNT(*) as c FROM messages WHER
                 <a href="admin_bookings.php" class="quick-card">
                     <i class="fas fa-calendar-check" aria-hidden="true"></i>
                     <span>Manage Bookings</span>
+                    <?php if ($pending_bookings > 0): ?>
+                        <span class="badge"><?= $pending_bookings ?></span>
+                    <?php endif; ?>
                 </a>
                 <a href="admin_payments.php" class="quick-card">
                     <i class="fas fa-receipt" aria-hidden="true"></i>
@@ -227,6 +242,13 @@ $unread_messages   = (int) $conn->query("SELECT COUNT(*) as c FROM messages WHER
                     <span>Read Messages</span>
                     <?php if ($unread_messages > 0): ?>
                         <span class="badge"><?= $unread_messages ?></span>
+                    <?php endif; ?>
+                </a>
+                <a href="admin_contact_messages.php" class="quick-card">
+                    <i class="fas fa-headset" aria-hidden="true"></i>
+                    <span>Customer Service</span>
+                    <?php if ($new_contact_count > 0): ?>
+                        <span class="badge"><?= $new_contact_count ?></span>
                     <?php endif; ?>
                 </a>
                 <a href="admin_users.php" class="quick-card">

@@ -81,12 +81,10 @@ $current = basename($_SERVER['PHP_SELF']);
 <section class="hero">
     <div class="hero-container">
         <div class="hero-content">
-            <h1>Your Memories.<br>Printed to Perfection.</h1>
+            <h1>Wind Back Your Memories</h1>
             <p>
-                Welcome to Rewind Studio and Prints — where we turn your
-                favourite moments into high-quality prints. Photo printing,
-                tarpaulins, invitations, and customised designs made with
-                care and creativity.
+             Welcome to Rewind Studio — where unforgettable moments become timeless memories. We specialize in wedding and event photography and videography, along with professional studio portrait sessions, capturing every smile, emotion, and milestone with creativity and excellence.
+
             </p>
             <a href="services.php" class="hero-btn">Explore Services</a>
         </div>
@@ -113,7 +111,7 @@ $current = basename($_SERVER['PHP_SELF']);
         </div>
 
         <div class="portfolio-item">
-            <img src="new.png" alt="Studio and event coverage sample by Rewind Studio">
+            <img src="sample.jpg" alt="Studio and event coverage sample by Rewind Studio">
             <div class="portfolio-text">
                 <h3>Studio &amp; Event Coverage</h3>
                 <p>
@@ -127,7 +125,7 @@ $current = basename($_SERVER['PHP_SELF']);
 
 <!-- ═══════════════════════════ WHY CHOOSE US ════════════════════════════════ -->
 <section class="features">
-    <h2 class="section-title">Why Choose Rewind Studio and Prints?</h2>
+    <h2 class="section-title">Why Choose Rewind Studio and Print</h2>
 
     <div class="features-grid">
         <div class="feature-card">
@@ -212,8 +210,8 @@ $current = basename($_SERVER['PHP_SELF']);
         </div>
 
         <div class="footer-section center">
-            <h2>Rewind Studio and Prints</h2>
-            <p>Turning Your Moments Into Beautiful Prints.</p>
+            <h2>Rewind Studio and Print</h2>
+            <p>Wind Back Your Memories</p>
             <div class="social-icons">
                 <!-- Replace # with actual Facebook URL -->
                 <a href="https://www.facebook.com/rewindstudioandprint"
@@ -234,7 +232,7 @@ $current = basename($_SERVER['PHP_SELF']);
     </div>
 
     <div class="footer-bottom">
-        <p>© <?php echo date('Y'); ?> Rewind Studio Prints. All Rights Reserved.</p>
+        <p>© <?php echo date('Y'); ?> Rewind Studio and Print. All Rights Reserved.</p>
     </div>
 </footer>
 

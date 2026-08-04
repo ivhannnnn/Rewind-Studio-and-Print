@@ -10,10 +10,9 @@ if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
     exit();
 }
 
-/* ── Unread messages badge ─────────────────────────────────────────────── */
-$unread_messages = (int) $conn->query(
-    "SELECT COUNT(*) as c FROM messages WHERE status='unread'"
-)->fetch_assoc()['c'];
+/* ── Sidebar notification badges ($pending_bookings, $unread_messages,
+   $new_contact_count) ─────────────────────────────────────────────────── */
+include __DIR__ . "/notify_counts.php";
 
 $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF-8');
 
@@ -183,7 +182,12 @@ $pending = $conn->query("
         </div>
         <nav>
             <a href="admin_dashboard.php"><i class="fas fa-chart-line"></i> Dashboard</a>
-            <a href="admin_bookings.php"><i class="fas fa-calendar-check"></i> Bookings</a>
+            <a href="admin_bookings.php">
+                <i class="fas fa-calendar-check"></i> Bookings
+                <?php if ($pending_bookings > 0): ?>
+                    <span class="badge"><?= $pending_bookings ?></span>
+                <?php endif; ?>
+            </a>
             <a href="admin_payments.php" class="active"><i class="fas fa-credit-card"></i> Payments</a>
             <a href="admin_messages.php">
                 <i class="fas fa-envelope"></i> Messages
@@ -193,7 +197,12 @@ $pending = $conn->query("
             </a>
             <a href="admin_users.php"><i class="fas fa-users"></i> Users</a>
             <a href="admin_sales_report.php"><i class="fas fa-chart-pie"></i> Sales Report</a>
-            <a href="admin_contact_messages.php"><i class="fas fa-headset"></i> Customer Service</a>
+            <a href="admin_contact_messages.php">
+                <i class="fas fa-headset"></i> Customer Service
+                <?php if ($new_contact_count > 0): ?>
+                    <span class="badge"><?= $new_contact_count ?></span>
+                <?php endif; ?>
+            </a>
             <a href="logout.php" class="nav-logout"><i class="fas fa-right-from-bracket"></i> Log Out</a>
         </nav>
     </aside>

@@ -54,10 +54,9 @@ $users = $conn->query("
     ORDER  BY u.id DESC
 ");
 
-/* ── Unread messages count (sidebar badge) ────────────────────────────── */
-$unread_messages = (int) $conn->query(
-    "SELECT COUNT(*) as c FROM messages WHERE status='unread'"
-)->fetch_assoc()['c'];
+/* ── Sidebar notification badges ($pending_bookings, $unread_messages,
+   $new_contact_count) ─────────────────────────────────────────────────── */
+include __DIR__ . "/notify_counts.php";
 
 $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF-8');
 $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
@@ -91,6 +90,11 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
             </a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
+                <?php if ($pending_bookings > 0): ?>
+                    <span class="badge" aria-label="<?= $pending_bookings ?> pending">
+                        <?= $pending_bookings ?>
+                    </span>
+                <?php endif; ?>
             </a>
             <a href="admin_payments.php">
                 <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
@@ -111,6 +115,11 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
             </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
+                <?php if ($new_contact_count > 0): ?>
+                    <span class="badge" aria-label="<?= $new_contact_count ?> new">
+                        <?= $new_contact_count ?>
+                    </span>
+                <?php endif; ?>
             </a>
             <a href="logout.php" class="nav-logout">
                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span>

@@ -699,7 +699,7 @@ $loggedIn = isset($_SESSION['user']);
     <section class="package-section">
         <div class="section-heading">
             <h2>Studio Rental, Maternity &amp; Newborn</h2>
-            <p>À la carte studio sessions.</p>
+            <p>Studio sessions.</p>
         </div>
         <div class="services">
             <?php foreach ($studioAlaCarte as $item): render_alacarte_card($item, $loggedIn); endforeach; ?>

@@ -57,12 +57,23 @@ if (empty($_FILES['receipt_image']['tmp_name'])) {
     die("Please upload your GCash receipt screenshot.");
 }
 
-$file    = $_FILES['receipt_image'];
-$allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-$finfo   = new finfo(FILEINFO_MIME_TYPE);
-$mime    = $finfo->file($file['tmp_name']);
+$file = $_FILES['receipt_image'];
 
-if (!in_array($mime, $allowed, true)) {
+// Map of accepted MIME types to a fixed, safe extension. The saved file's
+// extension is derived ONLY from this verified MIME type — never from the
+// user-supplied filename — so a file crafted to pass the MIME sniff (e.g.
+// a valid image header with a ".php" name) can never be written out with
+// an executable extension.
+$allowedExtensions = [
+    'image/jpeg' => 'jpg',
+    'image/png'  => 'png',
+    'image/webp' => 'webp',
+    'image/gif'  => 'gif',
+];
+$finfo = new finfo(FILEINFO_MIME_TYPE);
+$mime  = $finfo->file($file['tmp_name']);
+
+if (!isset($allowedExtensions[$mime])) {
     die("Invalid file type. Only JPG, PNG, WEBP, or GIF are allowed.");
 }
 
@@ -70,7 +81,7 @@ if ($file['size'] > 5 * 1024 * 1024) {
     die("File too large. Maximum size is 5 MB.");
 }
 
-$ext      = pathinfo($file['name'], PATHINFO_EXTENSION);
+$ext      = $allowedExtensions[$mime];
 $filename = 'receipt_' . $booking_id . '_' . time() . '.' . strtolower($ext);
 $dest     = $upload_dir . $filename;
 

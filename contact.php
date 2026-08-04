@@ -27,6 +27,10 @@ $hasSenderCol = $conn->query("SHOW COLUMNS FROM contact_message_replies LIKE 'se
 if ($hasSenderCol && $hasSenderCol->num_rows === 0) {
     $conn->query("ALTER TABLE contact_message_replies ADD COLUMN sender ENUM('admin','customer') NOT NULL DEFAULT 'admin' AFTER replied_by");
 }
+$hasSeenCol = $conn->query("SHOW COLUMNS FROM contact_messages LIKE 'customer_seen'");
+if ($hasSeenCol && $hasSeenCol->num_rows === 0) {
+    $conn->query("ALTER TABLE contact_messages ADD COLUMN customer_seen TINYINT(1) NOT NULL DEFAULT 0 AFTER status");
+}
 
 $current = basename($_SERVER['PHP_SELF']);
 $loggedInNow = isset($_SESSION['user']);
@@ -243,6 +247,13 @@ if (!empty($_COOKIE['rsp_contact_ids'])) {
         while ($row = $res->fetch_assoc()) {
             $my_messages[] = $row;
         }
+
+        // Viewing this page counts as having seen any reply — clears the
+        // "new reply" sidebar badge (see public_sidebar.php / customer_sidebar.php).
+        $conn->query(
+            "UPDATE contact_messages SET customer_seen=1
+              WHERE id IN ($placeholders) AND status='replied'"
+        );
 
         // Pull every admin reply (there can be more than one now) for these messages
         $stmt = $conn->prepare(

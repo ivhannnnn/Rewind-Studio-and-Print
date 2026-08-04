@@ -3,7 +3,50 @@
  * customer_sidebar.php — shared sidebar navigation for logged-in customer
  * pages, matching the admin panel's layout. Expects $current (basename of
  * the current script) to already be set by the including page.
+ *
+ * @var string $current
  */
+if (!isset($current)) {
+    $current = basename($_SERVER['PHP_SELF']);
+}
+
+/* ── Messages badge: unread admin replies across all of this customer's
+   bookings. ─────────────────────────────────────────────────────────── */
+$user_msg_notify_count = 0;
+if (isset($conn) && isset($_SESSION['user']['id'])) {
+    $uid = (int) $_SESSION['user']['id'];
+    $stmt = $conn->prepare(
+        "SELECT COUNT(*) as c FROM messages WHERE user_id=? AND sender='admin' AND status='unread'"
+    );
+    $stmt->bind_param("i", $uid);
+    $stmt->execute();
+    $user_msg_notify_count = (int) $stmt->get_result()->fetch_assoc()['c'];
+}
+
+/* ── Customer Service badge: same cookie-based "new reply" check used on
+   public_sidebar.php, so it still works for a logged-in customer whose
+   contact-message cookie was set before or after logging in. Safety-net
+   column check so this never hard-fails on an install where
+   migrations/add_customer_seen_to_contact_messages.sql hasn't run yet. ── */
+$cs_notify_count = 0;
+if (isset($conn) && !empty($_COOKIE['rsp_contact_ids'])) {
+    $hasSeenCol = $conn->query("SHOW COLUMNS FROM contact_messages LIKE 'customer_seen'");
+    if ($hasSeenCol && $hasSeenCol->num_rows === 0) {
+        $conn->query("ALTER TABLE contact_messages ADD COLUMN customer_seen TINYINT(1) NOT NULL DEFAULT 0 AFTER status");
+    }
+    $ids = array_filter(array_map('intval', explode(',', $_COOKIE['rsp_contact_ids'])));
+    if ($ids) {
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $types = str_repeat('i', count($ids));
+        $stmt = $conn->prepare(
+            "SELECT COUNT(*) as c FROM contact_messages
+              WHERE id IN ($placeholders) AND status='replied' AND customer_seen=0"
+        );
+        $stmt->bind_param($types, ...$ids);
+        $stmt->execute();
+        $cs_notify_count = (int) $stmt->get_result()->fetch_assoc()['c'];
+    }
+}
 ?>
 <aside class="sidebar" id="sidebar" aria-label="Account navigation">
 
@@ -32,6 +75,11 @@
            aria-current="<?= $current === 'user_messages.php' ? 'page' : 'false' ?>">
             <i class="fas fa-envelope" aria-hidden="true"></i>
             <span>Messages</span>
+            <?php if ($user_msg_notify_count > 0): ?>
+                <span class="badge" aria-label="<?= $user_msg_notify_count ?> unread">
+                    <?= $user_msg_notify_count ?>
+                </span>
+            <?php endif; ?>
         </a>
         <a href="booking_status.php"
            class="<?= $current === 'booking_status.php' ? 'active' : '' ?>"
@@ -50,6 +98,11 @@
            aria-current="<?= $current === 'contact.php' ? 'page' : 'false' ?>">
             <i class="fas fa-headset" aria-hidden="true"></i>
             <span>Customer Service</span>
+            <?php if ($cs_notify_count > 0): ?>
+                <span class="badge" aria-label="<?= $cs_notify_count ?> new reply">
+                    <?= $cs_notify_count ?>
+                </span>
+            <?php endif; ?>
         </a>
         <a href="logout.php" class="nav-logout">
             <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
