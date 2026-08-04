@@ -404,7 +404,12 @@ $current = basename($_SERVER['PHP_SELF']);
         </div>
         <div class="profile-identity">
             <h2><?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8') ?></h2>
-            <div class="username">@<?= htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') ?></div>
+            <div class="username">
+                <?php if (!empty($user['username'])): ?>
+                    @<?= htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8') ?> ·
+                <?php endif; ?>
+                <?= htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') ?>
+            </div>
             <div class="profile-meta-row">
                 <?php if ($linked_google): ?>
                     <span class="badge badge--success"><i class="fa-brands fa-google" aria-hidden="true"></i> Google connected</span>
@@ -450,7 +455,7 @@ $current = basename($_SERVER['PHP_SELF']);
                     <div class="input-icon-group">
                         <i class="fas fa-at" aria-hidden="true"></i>
                         <input type="text" id="username" name="username" required
-                               value="<?= htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8'); ?>">
+                               value="<?= htmlspecialchars($user['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                 </div>
 

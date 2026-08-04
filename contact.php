@@ -36,6 +36,33 @@ $current = basename($_SERVER['PHP_SELF']);
 $loggedInNow = isset($_SESSION['user']);
 $userName    = $_SESSION['user']['full_name'] ?? '';
 
+// ── Which contact messages belong to THIS visitor? ───────────────────────
+// Previously this was decided purely by a long-lived cookie
+// (rsp_contact_ids), which is shared by the whole BROWSER, not the
+// account. On a shared/test browser where more than one account has been
+// used, that let one logged-in user see (and even reply to) another
+// account's Customer Service thread — a real cross-account data leak.
+//
+// Fix: once someone is logged in, trust their verified session email
+// instead of the cookie. The cookie is now only used for fully anonymous
+// visitors who haven't logged in at all, which is the one case where no
+// better identity signal exists.
+$myContactIds = [];
+if ($loggedInNow && !empty($_SESSION['user']['email'])) {
+    $sessionEmail = $_SESSION['user']['email'];
+    $stmt = $conn->prepare(
+        "SELECT id FROM contact_messages WHERE email = ? ORDER BY created_at DESC LIMIT 50"
+    );
+    $stmt->bind_param("s", $sessionEmail);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $myContactIds[] = (int) $r['id'];
+    }
+} elseif (!empty($_COOKIE['rsp_contact_ids'])) {
+    $myContactIds = array_filter(array_map('intval', explode(',', $_COOKIE['rsp_contact_ids'])));
+}
+
 // CSRF token
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -58,16 +85,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'custo
     $contactId  = (int) ($_POST['contact_message_id'] ?? 0);
     $replyText  = trim($_POST['reply_text'] ?? '');
 
-    // Only allow replying to a message this visitor actually sent (tracked via cookie)
-    $ownedIds = [];
-    if (!empty($_COOKIE['rsp_contact_ids'])) {
-        $ownedIds = array_filter(array_map('intval', explode(',', $_COOKIE['rsp_contact_ids'])));
-    }
-
     if (!hash_equals($_SESSION['csrf_token'], $token)) {
         $_SESSION['contact_flash']      = "Your session expired. Please try again.";
         $_SESSION['contact_flash_type'] = 'error';
-    } elseif (!in_array($contactId, $ownedIds, true)) {
+    } elseif (!in_array($contactId, $myContactIds, true)) {
         $_SESSION['contact_flash']      = "We couldn't find that message.";
         $_SESSION['contact_flash_type'] = 'error';
     } elseif ($replyText === '' || mb_strlen($replyText) > 5000) {
@@ -227,39 +248,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit();
 }
 
-// ── Look up this visitor's own messages (via cookie) so we can show them
-//    the studio's reply right here, without needing to log in ─────────────
+// ── Look up this visitor's own messages, using $myContactIds computed
+//    above (session email when logged in, cookie only for anonymous
+//    visitors) so we can show them the studio's reply right here ─────────
 $my_messages = [];
-if (!empty($_COOKIE['rsp_contact_ids'])) {
-    $ids = array_filter(array_map('intval', explode(',', $_COOKIE['rsp_contact_ids'])));
-    if ($ids) {
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $types = str_repeat('i', count($ids));
-        $stmt = $conn->prepare(
-            "SELECT id, subject, message, status, bot_reply, bot_replied_at, created_at
-               FROM contact_messages
-              WHERE id IN ($placeholders)
-              ORDER BY created_at DESC"
-        );
-        $stmt->bind_param($types, ...$ids);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($row = $res->fetch_assoc()) {
-            $my_messages[] = $row;
-        }
+$ids = $myContactIds;
+if ($ids) {
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $types = str_repeat('i', count($ids));
+    $stmt = $conn->prepare(
+        "SELECT id, subject, message, status, bot_reply, bot_replied_at, created_at
+           FROM contact_messages
+          WHERE id IN ($placeholders)
+          ORDER BY created_at DESC"
+    );
+    $stmt->bind_param($types, ...$ids);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($row = $res->fetch_assoc()) {
+        $my_messages[] = $row;
+    }
 
-        // Viewing this page counts as having seen any reply — clears the
-        // "new reply" sidebar badge (see public_sidebar.php / customer_sidebar.php).
-        $conn->query(
-            "UPDATE contact_messages SET customer_seen=1
-              WHERE id IN ($placeholders) AND status='replied'"
-        );
+    // Viewing this page counts as having seen any reply — clears the
+    // "new reply" sidebar badge (see public_sidebar.php / customer_sidebar.php).
+    $seenStmt = $conn->prepare(
+        "UPDATE contact_messages SET customer_seen=1
+          WHERE id IN ($placeholders) AND status='replied'"
+    );
+    $seenStmt->bind_param($types, ...$ids);
+    $seenStmt->execute();
 
-        // Pull every admin reply (there can be more than one now) for these messages
-        $stmt = $conn->prepare(
-            "SELECT contact_message_id, reply_text, replied_by, sender, created_at
-               FROM contact_message_replies
-              WHERE contact_message_id IN ($placeholders)
+    // Pull every admin reply (there can be more than one now) for these messages
+    $stmt = $conn->prepare(
+        "SELECT contact_message_id, reply_text, replied_by, sender, created_at
+           FROM contact_message_replies
+          WHERE contact_message_id IN ($placeholders)
               ORDER BY created_at ASC"
         );
         $stmt->bind_param($types, ...$ids);
@@ -273,7 +296,6 @@ if (!empty($_COOKIE['rsp_contact_ids'])) {
             $mm['replies'] = $replies_by_id[$mm['id']] ?? [];
         }
         unset($mm);
-    }
 }
 
 // ── FAQ content ──────────────────────────────────────────────────────────

@@ -66,33 +66,60 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) {
     exit();
 }
 
-// If this email already belongs to a real member account, don't let a
-// guest quietly access it — send them to log in instead.
+// If this email already belongs to an account, figure out what kind:
+//   - a REAL account (has a password, or is linked to Google/Facebook)
+//     must not be quietly taken over — send them to log in instead.
+//   - a PREVIOUS GUEST account (created by this same guest flow, so it
+//     has no password and no social login) is safe to resume — this is
+//     what makes "continue as guest" work a second time with the same
+//     email, instead of getting rejected because the row it created
+//     last time still exists.
 require_once __DIR__ . '/db.php';
-$stmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+$stmt = $conn->prepare(
+    "SELECT id, full_name, password, google_id, facebook_id
+       FROM users WHERE email = ? LIMIT 1"
+);
 $stmt->bind_param("s", $email);
 $stmt->execute();
-$stmt->store_result();
-if ($stmt->num_rows > 0) {
-    $stmt->close();
-    $_SESSION['login_error'] = "An account already exists with that email. Please log in instead.";
-    header("Location: login.php");
-    exit();
-}
+$existing = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-// Create the lightweight account now (same shape as the Google/Facebook
-// login flow — full_name + email only, no username or password).
-$stmt_insert = $conn->prepare("INSERT INTO users (full_name, email) VALUES (?, ?)");
-$stmt_insert->bind_param("ss", $name, $email);
+if ($existing) {
+    $isRealAccount = !empty($existing['password'])
+        || !empty($existing['google_id'])
+        || !empty($existing['facebook_id']);
 
-if (!$stmt_insert->execute()) {
-    $_SESSION['guest_error'] = "We couldn't set up guest access. Please try again.";
-    header("Location: login.php");
-    exit();
+    if ($isRealAccount) {
+        $_SESSION['login_error'] = "An account already exists with that email. Please log in instead.";
+        header("Location: login.php");
+        exit();
+    }
+
+    // It's a previous guest row for this same email — resume it instead
+    // of trying (and failing) to create a duplicate.
+    $new_user_id = (int) $existing['id'];
+
+    // Keep the name in sync in case they typed it differently this time.
+    if ($existing['full_name'] !== $name) {
+        $update = $conn->prepare("UPDATE users SET full_name = ? WHERE id = ?");
+        $update->bind_param("si", $name, $new_user_id);
+        $update->execute();
+    }
+} else {
+    // Brand new guest — create the lightweight account now (same shape as
+    // the Google/Facebook login flow: full_name + email only, no username
+    // or password).
+    $stmt_insert = $conn->prepare("INSERT INTO users (full_name, email) VALUES (?, ?)");
+    $stmt_insert->bind_param("ss", $name, $email);
+
+    if (!$stmt_insert->execute()) {
+        $_SESSION['guest_error'] = "We couldn't set up guest access. Please try again.";
+        header("Location: login.php");
+        exit();
+    }
+
+    $new_user_id = $stmt_insert->insert_id;
 }
-
-$new_user_id = $stmt_insert->insert_id;
 
 session_regenerate_id(true);
 
