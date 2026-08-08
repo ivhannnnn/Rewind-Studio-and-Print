@@ -453,7 +453,7 @@ toggle?.addEventListener('click', () => {
 </script>
 
 <script src="realtime-poll.js"></script>
-<script>startRealtimePoll(['bookings_signature', 'unread_messages']);</script>
+<script>startRealtimePoll(['bookings_signature', 'unread_messages', 'new_contact_count']);</script>
 
 </body>
 </html>

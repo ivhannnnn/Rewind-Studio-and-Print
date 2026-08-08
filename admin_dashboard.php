@@ -41,6 +41,7 @@ $total_bookings    = (int) $conn->query("SELECT COUNT(*) as c FROM bookings")->f
 $confirmed_bookings= (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Confirmed'")->fetch_assoc()['c'];
 $completed_bookings= (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Completed'")->fetch_assoc()['c'];
 $rejected_bookings = (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Rejected'")->fetch_assoc()['c'];
+$cancelled_bookings = (int) $conn->query("SELECT COUNT(*) as c FROM bookings WHERE status='Cancelled'")->fetch_assoc()['c'];
 $total_users       = (int) $conn->query("SELECT COUNT(*) as c FROM users")->fetch_assoc()['c'];
 
 /* Sidebar notification badges — $pending_bookings, $unread_messages,
@@ -205,6 +206,16 @@ include __DIR__ . "/notify_counts.php";
                     </div>
                 </div>
 
+                <div class="stat-card stat-card--danger">
+                    <div class="stat-icon stat-icon--red">
+                        <i class="fas fa-ban" aria-hidden="true"></i>
+                    </div>
+                    <div class="stat-body">
+                        <span class="stat-label">Cancelled</span>
+                        <strong class="stat-value"><?= $cancelled_bookings ?></strong>
+                    </div>
+                </div>
+
                 <div class="stat-card">
                     <div class="stat-icon stat-icon--purple">
                         <i class="fas fa-users" aria-hidden="true"></i>
@@ -296,7 +307,7 @@ toggle?.addEventListener('click', () => {
 </script>
 
 <script src="realtime-poll.js"></script>
-<script>startRealtimePoll(['bookings_signature', 'unread_messages']);</script>
+<script>startRealtimePoll(['bookings_signature', 'unread_messages', 'new_contact_count']);</script>
 
 </body>
 </html>

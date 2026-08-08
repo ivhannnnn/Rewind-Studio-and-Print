@@ -74,6 +74,18 @@ if (!$booking) {
     exit();
 }
 
+/* Opening this thread counts as the admin having seen the customer's
+   messages — clear the unread flag now, not only when the admin replies.
+   (Previously this only happened inside the POST/reply branch above, so a
+   conversation the admin opened and read but didn't reply to stayed
+   "unread" forever, and the sidebar/list badges never cleared.) */
+$markRead = $conn->prepare("
+    UPDATE messages SET status='read'
+    WHERE user_id=? AND booking_id=? AND sender='user' AND status <> 'read'
+");
+$markRead->bind_param("ii", $user_id, $booking_id);
+$markRead->execute();
+
 $thread = get_chat_thread($conn, $user_id, $booking_id);
 $csrf   = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
 ?>

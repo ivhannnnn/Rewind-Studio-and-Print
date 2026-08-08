@@ -413,7 +413,7 @@ function closeLightbox() {
 </script>
 
 <script src="realtime-poll.js"></script>
-<script>startRealtimePoll(['bookings_signature']);</script>
+<script>startRealtimePoll(['bookings_signature', 'new_contact_count']);</script>
 
 </body>
 </html>

@@ -9,6 +9,7 @@
 session_start();
 require_once __DIR__ . '/config.php';
 include("db.php");
+require_once __DIR__ . '/contact_cookie_helpers.php';
 
 // Safety net: create the replies table on the fly if the migration hasn't
 // been run yet, so this page never hard-fails because of a missing table.
@@ -60,7 +61,10 @@ if ($loggedInNow && !empty($_SESSION['user']['email'])) {
         $myContactIds[] = (int) $r['id'];
     }
 } elseif (!empty($_COOKIE['rsp_contact_ids'])) {
-    $myContactIds = array_filter(array_map('intval', explode(',', $_COOKIE['rsp_contact_ids'])));
+    // Signed cookie — see contact_cookie_helpers.php. A tampered/forged
+    // cookie (e.g. someone editing document.cookie to add other visitors'
+    // IDs) verifies as empty rather than being trusted.
+    $myContactIds = rsp_verify_contact_ids($_COOKIE['rsp_contact_ids']);
 }
 
 // CSRF token
@@ -191,15 +195,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ── Remember this message so we can show the customer the admin's reply
     //    later, right here on the site (no login required for this form) ──
-    $myIds ='';
-    if (!empty($_COOKIE['rsp_contact_ids'])) {
-        $myIds = $_COOKIE['rsp_contact_ids'];
-    }
-    $myIdList = array_filter(array_map('intval', explode(',', $myIds)));
+    $myIdList = rsp_verify_contact_ids($_COOKIE['rsp_contact_ids'] ?? null);
     array_unshift($myIdList, $contactId);
     $myIdList = array_slice(array_unique($myIdList), 0, 15); // keep it small
-    setcookie('rsp_contact_ids', implode(',', $myIdList), time() + 60 * 60 * 24 * 180, '/');
-    $_COOKIE['rsp_contact_ids'] = implode(',', $myIdList); // so it's usable on this same request too
+    rsp_set_contact_cookie($myIdList);
+    // Update the in-memory copy too (signed form) so it's usable if this
+    // same request reads $_COOKIE['rsp_contact_ids'] again later.
+    $_COOKIE['rsp_contact_ids'] = rsp_sign_contact_ids($myIdList);
 
     // ── Email notification to the studio (best-effort; DB row is already saved) ──
     require_once __DIR__ . '/mail_helpers.php';

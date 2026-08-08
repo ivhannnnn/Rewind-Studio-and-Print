@@ -8,16 +8,22 @@
  * visitor see the AI instant reply and admin replies appear live, without
  * needing to refresh the page.
  *
- * Ownership is tracked the same way contact.php itself already tracks it:
- * via the rsp_contact_ids cookie set when a message is first submitted.
- * This feature works without logging in, so there is no session-based
- * auth here — only the same cookie the rest of this feature already
- * relies on. No sensitive data beyond what contact.php already shows the
- * same visitor is exposed here.
+ * Ownership is tracked the same way contact.php itself tracks it: session
+ * email when logged in, otherwise the signed rsp_contact_ids cookie set
+ * when a message is first submitted (see contact_cookie_helpers.php).
+ *
+ * SECURITY: this used to trust the raw rsp_contact_ids cookie value
+ * as-is, for every visitor regardless of login state. Since that cookie
+ * held plain sequential contact_messages IDs with no signature, any
+ * visitor could edit it in devtools to include other people's message
+ * IDs and this endpoint would return their full conversations, replies
+ * included. It's now verified (rejecting any tampered value) and, for
+ * logged-in visitors, ignored entirely in favor of the session email —
+ * matching contact.php's own ownership logic exactly.
  */
 session_start();
-session_write_close(); // read-only — release the session lock immediately so this poll never blocks/queues behind another request on the same session
 include("db.php");
+require_once __DIR__ . '/contact_cookie_helpers.php';
 
 header('Content-Type: application/json');
 header("X-Frame-Options: DENY");
@@ -28,8 +34,21 @@ header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
 
 $ids = [];
-if (!empty($_COOKIE['rsp_contact_ids'])) {
-    $ids = array_filter(array_map('intval', explode(',', $_COOKIE['rsp_contact_ids'])));
+if (isset($_SESSION['user']) && !empty($_SESSION['user']['email'])) {
+    $sessionEmail = $_SESSION['user']['email'];
+    session_write_close(); // done reading the session — release the lock now
+    $stmt0 = $conn->prepare("SELECT id FROM contact_messages WHERE email = ? ORDER BY created_at DESC LIMIT 50");
+    $stmt0->bind_param("s", $sessionEmail);
+    $stmt0->execute();
+    $res0 = $stmt0->get_result();
+    while ($r0 = $res0->fetch_assoc()) {
+        $ids[] = (int) $r0['id'];
+    }
+} else {
+    session_write_close();
+    if (!empty($_COOKIE['rsp_contact_ids'])) {
+        $ids = rsp_verify_contact_ids($_COOKIE['rsp_contact_ids']);
+    }
 }
 
 if (!$ids) {
