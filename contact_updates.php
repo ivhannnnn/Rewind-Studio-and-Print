@@ -21,7 +21,7 @@
  * logged-in visitors, ignored entirely in favor of the session email —
  * matching contact.php's own ownership logic exactly.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 require_once __DIR__ . '/contact_cookie_helpers.php';
 

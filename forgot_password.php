@@ -5,14 +5,7 @@
  * send_code.php handles the actual email + token logic.
  */
 require_once __DIR__ . '/config.php';
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'httponly' => true,
-    'samesite' => 'Strict',
-    'secure'   => APP_IS_HTTPS,    // true automatically when served over HTTPS
-]);
-session_start();
+require_once __DIR__ . '/session_boot.php';
 
 // CSRF token
 if (empty($_SESSION['csrf_token'])) {

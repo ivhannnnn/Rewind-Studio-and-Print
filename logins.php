@@ -2,22 +2,32 @@
 /**
  * logins.php — Rewind Studio login processor
  *
- * Fixed: Facebook login used $new_id from $stmt_insert->insert_id BEFORE
- *        $stmt_insert was defined (undefined variable / logic crash).
- * Fixed: Google login new-user branch stored only the string name instead
- *        of the full user array in $_SESSION['user'].
+ * Handles standard username/password login only.
+ *
+ * SECURITY FIX (critical): this file used to also handle "Google Login"
+ * and "Facebook Login" by trusting $_POST['google_id'] / $_POST['email'] /
+ * $_POST['facebook_id'] directly, with no verification that the request
+ * actually came from Google or Facebook. Because the lookup matched on
+ * `email` as a fallback, anyone could POST directly to this file (bypassing
+ * the UI entirely) with nothing more than a target user's email address
+ * and be logged in as that user — a full authentication bypass / account
+ * takeover, no password required.
+ *
+ * Real Google login is handled by google_auth.php, which does a proper
+ * server-side OAuth authorization-code exchange with Google and only
+ * trusts the email Google itself returns. There is no equivalent
+ * Facebook login button anywhere in the frontend (login.php has no
+ * Facebook button), so that branch was dead/unverifiable code as well as
+ * a vulnerability. Both branches have been removed. If Facebook login is
+ * ever wanted, it must be built the same way as google_auth.php: a
+ * server-side token exchange with Facebook's API, never trusting a
+ * client-supplied id/email pair.
+ *
  * Fixed: session_set_cookie_params added for session hardening.
  * Fixed: session_regenerate_id() added after login to prevent fixation.
  */
 require_once __DIR__ . '/config.php';
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'httponly' => true,
-    'samesite' => 'Strict',
-    'secure'   => APP_IS_HTTPS,    // true automatically when served over HTTPS
-]);
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 // ── Standard username/password login ──────────────────────────────────────────
@@ -52,72 +62,13 @@ if (!empty($_POST['username']) && !empty($_POST['password'])) {
     exit();
 }
 
-// ── Google Login ───────────────────────────────────────────────────────────────
-if (!empty($_POST['google_id']) && !empty($_POST['email'])) {
-    $google_id = trim($_POST['google_id']);
-    $email     = trim($_POST['email']);
-    $full_name = trim($_POST['full_name'] ?? 'Google User');
+// Google login goes through google_auth.php (real OAuth code exchange).
+// Facebook login is not implemented anywhere in the frontend.
+// Neither should ever be handled here by trusting raw POST fields — see
+// the note at the top of this file for why.
 
-    $stmt = $conn->prepare("SELECT * FROM users WHERE google_id = ? OR email = ?");
-    $stmt->bind_param("ss", $google_id, $email);
-    $stmt->execute();
-    $result = $stmt->get_result();
-
-    if ($result->num_rows > 0) {
-        $row = $result->fetch_assoc();
-        session_regenerate_id(true);
-        $_SESSION['user'] = [
-            'id'        => $row['id'],
-            'full_name' => $row['full_name'],
-            'email'     => $row['email'],
-        ];
-    } else {
-        $stmt_insert = $conn->prepare("INSERT INTO users (full_name, email, google_id) VALUES (?, ?, ?)");
-        $stmt_insert->bind_param("sss", $full_name, $email, $google_id);
-        $stmt_insert->execute();
-        $new_id = $stmt_insert->insert_id; // ← must come AFTER execute()
-        session_regenerate_id(true);
-        $_SESSION['user'] = [
-            'id'        => $new_id,
-            'full_name' => $full_name,
-            'email'     => $email,
-        ];
-    }
-    header("Location: dashboard.php");
-    exit();
-}
-
-// ── Facebook Login ─────────────────────────────────────────────────────────────
-if (!empty($_POST['facebook_id']) && !empty($_POST['email'])) {
-    $facebook_id = trim($_POST['facebook_id']);
-    $email       = trim($_POST['email']);
-    $full_name   = trim($_POST['full_name'] ?? 'Facebook User');
-
-    $stmt = $conn->prepare("SELECT * FROM users WHERE facebook_id = ? OR email = ?");
-    $stmt->bind_param("ss", $facebook_id, $email);
-    $stmt->execute();
-    $result = $stmt->get_result();
-
-    if ($result->num_rows > 0) {
-        $row = $result->fetch_assoc();
-        session_regenerate_id(true);
-        $_SESSION['user'] = [
-            'id'        => $row['id'],
-            'full_name' => $row['full_name'],
-            'email'     => $row['email'],
-        ];
-    } else {
-        $stmt_insert = $conn->prepare("INSERT INTO users (full_name, email, facebook_id) VALUES (?, ?, ?)");
-        $stmt_insert->bind_param("sss", $full_name, $email, $facebook_id);
-        $stmt_insert->execute();
-        $new_id = $stmt_insert->insert_id; // ← fixed: was referencing $new_id before assignment
-        session_regenerate_id(true);
-        $_SESSION['user'] = [
-            'id'        => $new_id,
-            'full_name' => $full_name,
-            'email'     => $email,
-        ];
-    }
-    header("Location: dashboard.php");
-    exit();
-}
+// If we reach here, the request didn't match the username/password branch
+// above (e.g. missing fields) and isn't a recognized login type.
+$_SESSION['login_error'] = "Invalid login request.";
+header("Location: login.php");
+exit();

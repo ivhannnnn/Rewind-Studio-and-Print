@@ -52,3 +52,39 @@ function startRealtimePoll(fields, intervalMs) {
     poll();
     setInterval(poll, intervalMs);
 }
+
+/**
+ * Role-based convenience wrappers.
+ *
+ * Previously every admin page called startRealtimePoll() with its own
+ * hand-picked list of fields (e.g. ['bookings_signature',
+ * 'unread_messages']). That meant every time a new signal was added to
+ * realtime_status.php (like new_contact_count for the Customer Service
+ * badge), it had to be manually added to every single page's list too —
+ * and it was easy to add it to some pages and forget others, which is
+ * exactly what happened (the badge worked on some admin pages but not
+ * the dashboard or bookings page).
+ *
+ * These wrappers watch the FULL set of fields realtime_status.php sends
+ * for that role, so a page reloads on any admin-relevant (or
+ * user-relevant) change without needing to know which specific fields
+ * exist. Adding a new signal to realtime_status.php now automatically
+ * reaches every page that uses the matching wrapper — nothing else to
+ * update.
+ */
+function startRealtimePollAdmin(intervalMs) {
+    startRealtimePoll([
+        'bookings_signature',
+        'unread_messages',
+        'conversations_signature',
+        'new_contact_count',
+        'contact_signature',
+    ], intervalMs);
+}
+
+function startRealtimePollUser(intervalMs) {
+    startRealtimePoll([
+        'my_bookings_signature',
+        'my_unread_messages',
+    ], intervalMs);
+}

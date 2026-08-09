@@ -4,18 +4,7 @@
  * Security: CSRF token, brute-force throttle, session hardening, prepared statements
  */
 
-// ── Session hardening — MUST come before session_start() ──────────────────
-// session_set_cookie_params is the correct cross-version way to do this
-require_once __DIR__ . '/config.php';
-session_set_cookie_params([
-    'lifetime' => 0,           // expires when browser closes
-    'path'     => '/',
-    'httponly' => true,        // JS cannot access the cookie
-    'samesite' => 'Strict',    // blocks CSRF via cross-site requests
-    'secure'   => APP_IS_HTTPS,    // true automatically when served over HTTPS
-]);
-
-session_start();
+require_once __DIR__ . '/session_boot.php';
 
 // Redirect if already logged in
 if (!empty($_SESSION['admin']['id'])) {

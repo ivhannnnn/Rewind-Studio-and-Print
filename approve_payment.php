@@ -6,7 +6,7 @@
  *        Now uses a prepare() for the check query too.
  * Fixed: no CSRF token validation added.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {

@@ -8,7 +8,7 @@
  * customer must reach out via Message Admin instead (money is already
  * involved at that point).
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 if (!isset($_SESSION['user'])) {

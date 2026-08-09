@@ -6,7 +6,7 @@
  * PHPMailer (same pattern as send_code.php). Uses the Post/Redirect/Get
  * pattern so refreshing the page never resubmits the form.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/config.php';
 include("db.php");
 require_once __DIR__ . '/contact_cookie_helpers.php';
@@ -148,6 +148,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'custo
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    /* ── Rate-limit contact submissions (max 5 per IP per 10 minutes) ────────
+       SECURITY FIX: this form had a honeypot and CSRF check but nothing to
+       stop rapid repeat submissions from the same visitor. Every successful
+       submission triggers a real email send AND a Gemini API call
+       (contact_bot.php) — without a throttle, a scripted loop (trivially
+       bypassing the honeypot by just not filling it) could rack up email
+       and AI API costs. Same IP-based session-throttle pattern already used
+       in admin_register.php. ──────────────────────────────────────────── */
+    $ip           = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $contact_key  = 'contact_attempts_' . md5($ip);
+    $max_contact  = 5;
+    $contact_window = 600; // 10 minutes
+
+    if (!isset($_SESSION[$contact_key])) {
+        $_SESSION[$contact_key] = ['count' => 0, 'first' => time()];
+    }
+    $contact_throttle = &$_SESSION[$contact_key];
+    if (time() - $contact_throttle['first'] > $contact_window) {
+        $contact_throttle = ['count' => 0, 'first' => time()];
+    }
+    $contact_locked = $contact_throttle['count'] >= $max_contact;
+
     $token = $_POST['csrf_token'] ?? '';
     $name    = trim($_POST['name']    ?? '');
     $email   = trim($_POST['email']   ?? '');
@@ -157,6 +179,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $errors = [];
 
+    if ($contact_locked) {
+        $errors[] = "You've sent several messages recently. Please wait a few minutes before sending another.";
+    }
     if (!hash_equals($_SESSION['csrf_token'], $token)) {
         $errors[] = "Your session expired. Please try again.";
     }
@@ -175,6 +200,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Honeypot — real visitors never fill this hidden field
     if (!empty($_POST['website'])) {
         $errors[] = "Submission blocked.";
+    }
+
+    if (!$contact_locked) {
+        $contact_throttle['count']++;
     }
 
     if ($errors) {

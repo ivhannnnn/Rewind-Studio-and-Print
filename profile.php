@@ -2,7 +2,7 @@
 /**
  * profile.php — Customer: view and edit personal info, change password.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 if (!isset($_SESSION['user'])) {

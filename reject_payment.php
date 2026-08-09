@@ -6,7 +6,7 @@
  *        Now uses a prepared statement for the receipt lookup.
  * Fixed: added CSRF validation.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {

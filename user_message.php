@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 include(__DIR__ . "/message_helpers.php");
 ensure_message_tables($conn);

@@ -8,7 +8,7 @@
  * that depended on a reviews.css file that wasn't present in this project,
  * leaving the page unstyled.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 $loggedInNow = isset($_SESSION['user']);

@@ -1,4 +1,4 @@
-    <?php
+<?php
 /**
  * google_auth.php — Google OAuth 2.0 Callback Handler
  *
@@ -13,14 +13,7 @@
 
 // ── Session hardening ──────────────────────────────────────────────────────
 require_once __DIR__ . '/config.php';
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'httponly' => true,
-    'samesite' => 'Strict',
-    'secure'   => APP_IS_HTTPS,    // true automatically when served over HTTPS
-]);
-session_start();
+require_once __DIR__ . '/session_boot.php';
 
 require_once 'db.php';          // provides $conn (mysqli)
 require_once 'google_config.php';

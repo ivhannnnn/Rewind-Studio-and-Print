@@ -29,14 +29,29 @@
  * an ID for.
  */
 
+/*
+ * RSP_COOKIE_SECRET must be defined in config.php (which is NOT checked
+ * into version control) — generate a real value for production with:
+ *   php -r "echo bin2hex(random_bytes(32));"
+ *
+ * SECURITY FIX: this used to fall back to a hardcoded secret if
+ * config.php hadn't defined one yet. A hardcoded secret sitting in the
+ * repo/zip is not a secret at all — anyone with the source could forge
+ * signed rsp_contact_ids cookies and read other visitors' contact-form
+ * threads, defeating the whole point of signing them.
+ *
+ * Instead: if the real secret isn't configured, fail SAFE, not open. The
+ * "remember my thread so I can see replies later" convenience feature is
+ * simply disabled (every cookie is treated as invalid/empty) until
+ * config.php is fixed — the contact form itself still works fine. This is
+ * logged so it gets noticed and fixed rather than silently trusting a
+ * known value.
+ */
 if (!defined('RSP_COOKIE_SECRET')) {
-    // TODO (Troy): move this into config.php (which already isn't checked
-    // into version control) instead of leaving it here, and generate a
-    // fresh random value for production with:
-    //   php -r "echo bin2hex(random_bytes(32));"
-    // Leaving a hardcoded fallback here only so the site doesn't hard-fail
-    // if config.php hasn't been updated yet.
-    define('RSP_COOKIE_SECRET', 'CHANGE_ME_' . 'a9f3c1e6b8d24f7091c5e3a2b6d8f104e7c9b1a3d5f2081c4e6a9b3d7f0182c5');
+    if (!defined('RSP_COOKIE_SECRET_MISSING')) {
+        define('RSP_COOKIE_SECRET_MISSING', true);
+        error_log('contact_cookie_helpers.php: RSP_COOKIE_SECRET is not defined in config.php — the "see my contact replies later" cookie feature is disabled until this is fixed. Generate a value with: php -r "echo bin2hex(random_bytes(32));"');
+    }
 }
 
 /**
@@ -44,6 +59,13 @@ if (!defined('RSP_COOKIE_SECRET')) {
  * Format: "id1,id2,id3|hmac"
  */
 function rsp_sign_contact_ids(array $ids): string {
+    // Fail safe: without a real secret we cannot sign anything trustworthy,
+    // so don't hand back a value that looks signed. Callers get an empty
+    // cookie value and the convenience feature simply no-ops.
+    if (!defined('RSP_COOKIE_SECRET')) {
+        return '';
+    }
+
     $clean = array_values(array_unique(array_filter(
         array_map('intval', $ids),
         fn($i) => $i > 0
@@ -62,6 +84,12 @@ function rsp_sign_contact_ids(array $ids): string {
  * cookie — never trusts an unsigned or mismatched value.
  */
 function rsp_verify_contact_ids(?string $cookieVal): array {
+    // Fail safe: with no real secret configured, we have no way to tell a
+    // legitimately-signed cookie from a forged one, so trust nothing.
+    if (!defined('RSP_COOKIE_SECRET')) {
+        return [];
+    }
+
     if (!$cookieVal || !str_contains($cookieVal, '|')) {
         return [];
     }

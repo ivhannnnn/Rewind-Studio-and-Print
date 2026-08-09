@@ -1,5 +1,21 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_boot.php';
+
+header("X-Frame-Options: DENY");
+header("X-Content-Type-Options: nosniff");
+
+/* ── Auth guard ───────────────────────────────────────────────────────────
+   SECURITY FIX: this used to run below the schema-migration block, which
+   meant every unauthenticated hit to this page — not just admin visits —
+   triggered a CREATE TABLE IF NOT EXISTS / SHOW COLUMNS / possible
+   ALTER TABLE on every request. None of that DDL took user input, so it
+   wasn't exploitable, but there's no reason to let anonymous traffic touch
+   the database schema at all. Auth now runs first, before any DB work. */
+if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
+    header("Location: admin_login.php");
+    exit();
+}
+
 include("db.php");
 
 // Safety net: create the replies table on the fly if the migration hasn't
@@ -22,15 +38,17 @@ if ($hasSenderCol && $hasSenderCol->num_rows === 0) {
     $conn->query("ALTER TABLE contact_message_replies ADD COLUMN sender ENUM('admin','customer') NOT NULL DEFAULT 'admin' AFTER replied_by");
 }
 
-header("X-Frame-Options: DENY");
-header("X-Content-Type-Options: nosniff");
-
-if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
-    header("Location: admin_login.php");
-    exit();
-}
-
 $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF-8');
+
+/* ── CSRF token ───────────────────────────────────────────────────────────
+   SECURITY FIX: the reply/mark_replied/delete actions below used to have
+   no CSRF protection at all — a forged cross-site POST from another page
+   could make an already-logged-in admin unknowingly send a reply email or
+   delete a customer message. Uses the same admin_csrf session token and
+   pattern as admin_bookings.php. ─────────────────────────────────────── */
+if (empty($_SESSION['admin_csrf'])) {
+    $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
+}
 
 /* ── Sidebar notification badges ($pending_bookings, $unread_messages,
    $new_contact_count) ─────────────────────────────────────────────────── */
@@ -43,6 +61,14 @@ $reply_notice_type = $_SESSION['cm_notice_type'] ?? 'success';
 unset($_SESSION['cm_notice'], $_SESSION['cm_notice_type']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['id'])) {
+
+    if (!hash_equals($_SESSION['admin_csrf'], $_POST['csrf_token'] ?? '')) {
+        $_SESSION['cm_notice']      = 'Invalid request token. Please try again.';
+        $_SESSION['cm_notice_type'] = 'error';
+        header("Location: admin_contact_messages.php");
+        exit();
+    }
+
     $id = (int) $_POST['id'];
 
     if ($_POST['action'] === 'reply') {
@@ -109,6 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['id'
                     ? "Reply saved. Email wasn't actually sent because SMTP isn't configured yet (local/dev environment) — see config.php."
                     : "Reply sent to {$row['email']}.";
                 $_SESSION['cm_notice_type'] = $result['skipped'] ? 'warning' : 'success';
+                $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
 
                 header("Location: admin_contact_messages.php");
                 exit();
@@ -118,12 +145,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['id'
         $stmt = $conn->prepare("UPDATE contact_messages SET status='replied' WHERE id=?");
         $stmt->bind_param("i", $id);
         $stmt->execute();
+        $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
         header("Location: admin_contact_messages.php");
         exit();
     } elseif ($_POST['action'] === 'delete') {
         $stmt = $conn->prepare("DELETE FROM contact_messages WHERE id=?");
         $stmt->bind_param("i", $id);
         $stmt->execute();
+        $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
         header("Location: admin_contact_messages.php");
         exit();
     }
@@ -429,6 +458,7 @@ while ($r = $repliesResult->fetch_assoc()) {
                         <!-- Reply form always available — admins can send as many follow-up replies as needed -->
                         <div class="cm-reply-box">
                             <form class="cm-reply-form" method="POST">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8') ?>">
                                 <input type="hidden" name="id" value="<?= (int)$m['id'] ?>">
                                 <input type="hidden" name="action" value="reply">
                                 <textarea name="reply_text" placeholder="<?= $thread ? 'Write a follow-up reply — this will be emailed to ' : 'Write your reply — this will be emailed to ' ?><?= htmlspecialchars($m['email'], ENT_QUOTES, 'UTF-8') ?>" required></textarea>
@@ -443,6 +473,7 @@ while ($r = $repliesResult->fetch_assoc()) {
                                 <i class="fas fa-envelope-open-text" aria-hidden="true"></i> Open in Email App Instead
                             </a>
                             <form method="POST" onsubmit="return confirm('Delete this message?');">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8') ?>">
                                 <input type="hidden" name="id" value="<?= (int)$m['id'] ?>">
                                 <input type="hidden" name="action" value="delete">
                                 <button type="submit" class="cm-btn danger">
@@ -467,6 +498,9 @@ toggle?.addEventListener('click', () => {
     toggle.setAttribute('aria-expanded', open);
 });
 </script>
+
+<script src="realtime-poll.js"></script>
+<script>startRealtimePollAdmin();</script>
 
 </body>
 </html>

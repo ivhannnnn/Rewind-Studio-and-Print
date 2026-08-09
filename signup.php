@@ -12,7 +12,7 @@
  *  - Generic existing-account message that doesn't reveal which of
  *    email/username was the match
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 // ── Rate limiting (per IP, 5 attempts per 15 min) ─────────────────────────

@@ -7,7 +7,7 @@
  * - A logged-in customer may only read the thread for their own booking.
  * - A logged-in admin may read the thread for any booking.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 session_write_close(); // read-only here — release the lock immediately so we never block/queue behind another request on the same session
 include("db.php");
 include(__DIR__ . "/message_helpers.php");

@@ -18,7 +18,7 @@
  * signatures. No login (e.g. someone hitting this URL directly while
  * logged out) gets 401.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 session_write_close(); // read-only — release the session lock immediately
 include("db.php");
 

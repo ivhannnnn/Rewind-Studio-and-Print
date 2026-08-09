@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 if (!isset($_SESSION['user'])) {
@@ -304,7 +304,7 @@ toggle?.addEventListener('click', () => {
 </script>
 
 <script src="realtime-poll.js"></script>
-<script>startRealtimePoll(['my_bookings_signature']);</script>
+<script>startRealtimePollUser();</script>
 
 </body>
 </html>

@@ -6,7 +6,7 @@
  * just long enough to carry a "logged out" flash message to login.php
  * (which already reads $_SESSION['logout_success']).
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 
 $_SESSION = [];
 

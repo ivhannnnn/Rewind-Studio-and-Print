@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 header("X-Frame-Options: DENY");
@@ -413,7 +413,7 @@ function closeLightbox() {
 </script>
 
 <script src="realtime-poll.js"></script>
-<script>startRealtimePoll(['bookings_signature', 'new_contact_count']);</script>
+<script>startRealtimePollAdmin();</script>
 
 </body>
 </html>

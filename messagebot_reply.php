@@ -18,7 +18,7 @@
  * Now backed by Google's Gemini API (generativelanguage.googleapis.com)
  * instead of Anthropic's Claude API.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php"); // already pulls in config.php via require_once — don't include it again here
 include_once __DIR__ . "/message_helpers.php";
 ensure_message_tables($conn);

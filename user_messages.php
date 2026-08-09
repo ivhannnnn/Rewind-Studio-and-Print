@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 header("X-Frame-Options: DENY");
@@ -191,7 +191,7 @@ toggle?.addEventListener('click', () => {
 </script>
 
 <script src="realtime-poll.js"></script>
-<script>startRealtimePoll(['my_unread_messages']);</script>
+<script>startRealtimePollUser();</script>
 
 </body>
 </html>

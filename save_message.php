@@ -4,7 +4,7 @@
  * Saves a user chat message and returns its ID (needed for the bot reply FK).
  * Called via fetch() from user_chat.js.
  */
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 include(__DIR__ . "/message_helpers.php");
 ensure_message_tables($conn);

@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/session_boot.php';
 include("db.php");
 
 /* ── Security headers ─────────────────────────────────────────────────── */
@@ -453,7 +453,7 @@ toggle?.addEventListener('click', () => {
 </script>
 
 <script src="realtime-poll.js"></script>
-<script>startRealtimePoll(['bookings_signature', 'unread_messages', 'new_contact_count']);</script>
+<script>startRealtimePollAdmin();</script>
 
 </body>
 </html>

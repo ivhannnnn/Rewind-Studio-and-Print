@@ -20,14 +20,7 @@
  * useful, without any page needing to treat guests differently to work.
  */
 require_once __DIR__ . '/config.php';
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'httponly' => true,
-    'samesite' => 'Strict',
-    'secure'   => APP_IS_HTTPS,
-]);
-session_start();
+require_once __DIR__ . '/session_boot.php';
 
 // ── CSRF check ──────────────────────────────────────────────────────────
 if (
