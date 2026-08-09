@@ -32,29 +32,40 @@ $hasSeenCol = $conn->query("SHOW COLUMNS FROM contact_messages LIKE 'customer_se
 if ($hasSeenCol && $hasSeenCol->num_rows === 0) {
     $conn->query("ALTER TABLE contact_messages ADD COLUMN customer_seen TINYINT(1) NOT NULL DEFAULT 0 AFTER status");
 }
+// SECURITY FIX: see migrations/add_user_id_to_contact_messages.sql — messages
+// are now tied to the actual logged-in account (if any) at submission time,
+// not just a self-reported email address, so "Your Messages" can't be
+// spoofed by signing up with someone else's email.
+$hasUserIdCol = $conn->query("SHOW COLUMNS FROM contact_messages LIKE 'user_id'");
+if ($hasUserIdCol && $hasUserIdCol->num_rows === 0) {
+    $conn->query("ALTER TABLE contact_messages ADD COLUMN user_id INT UNSIGNED NULL AFTER id, ADD INDEX idx_user_id (user_id)");
+}
 
 $current = basename($_SERVER['PHP_SELF']);
 $loggedInNow = isset($_SESSION['user']);
 $userName    = $_SESSION['user']['full_name'] ?? '';
 
 // ── Which contact messages belong to THIS visitor? ───────────────────────
-// Previously this was decided purely by a long-lived cookie
-// (rsp_contact_ids), which is shared by the whole BROWSER, not the
-// account. On a shared/test browser where more than one account has been
-// used, that let one logged-in user see (and even reply to) another
-// account's Customer Service thread — a real cross-account data leak.
+// SECURITY FIX: this used to match by comparing contact_messages.email to
+// $_SESSION['user']['email']. That's not a safe identity check — signup.php
+// never verifies that someone actually owns the email they typed in when
+// creating an account (no confirmation link/code). That meant anyone could
+// register a new account using a target's email address and immediately
+// see, and even reply to, every Customer Service conversation ever sent
+// from that email — a real cross-account data leak / impersonation bug.
 //
-// Fix: once someone is logged in, trust their verified session email
-// instead of the cookie. The cookie is now only used for fully anonymous
-// visitors who haven't logged in at all, which is the one case where no
-// better identity signal exists.
+// Fix: for logged-in users, match on user_id instead — a value the server
+// sets itself from the authenticated session at the moment a message is
+// submitted (see the INSERT below), never something a visitor can just
+// type into a form. Anonymous (not-logged-in) submissions still use the
+// signed rsp_contact_ids cookie, which was already tamper-proof.
 $myContactIds = [];
-if ($loggedInNow && !empty($_SESSION['user']['email'])) {
-    $sessionEmail = $_SESSION['user']['email'];
+if ($loggedInNow && !empty($_SESSION['user']['id'])) {
+    $sessionUserId = (int) $_SESSION['user']['id'];
     $stmt = $conn->prepare(
-        "SELECT id FROM contact_messages WHERE email = ? ORDER BY created_at DESC LIMIT 50"
+        "SELECT id FROM contact_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 50"
     );
-    $stmt->bind_param("s", $sessionEmail);
+    $stmt->bind_param("i", $sessionUserId);
     $stmt->execute();
     $res = $stmt->get_result();
     while ($r = $res->fetch_assoc()) {
@@ -214,10 +225,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
+    $submitterUserId = $loggedInNow ? (int) $_SESSION['user']['id'] : null;
+
     $stmt = $conn->prepare(
-        "INSERT INTO contact_messages (name, email, phone, subject, message) VALUES (?, ?, ?, ?, ?)"
+        "INSERT INTO contact_messages (user_id, name, email, phone, subject, message) VALUES (?, ?, ?, ?, ?, ?)"
     );
-    $stmt->bind_param("sssss", $name, $email, $phone, $subject, $message);
+    $stmt->bind_param("isssss", $submitterUserId, $name, $email, $phone, $subject, $message);
     $stmt->execute();
 
     $contactId = $stmt->insert_id;

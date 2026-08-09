@@ -8,22 +8,33 @@
  * visitor see the AI instant reply and admin replies appear live, without
  * needing to refresh the page.
  *
- * Ownership is tracked the same way contact.php itself tracks it: session
- * email when logged in, otherwise the signed rsp_contact_ids cookie set
- * when a message is first submitted (see contact_cookie_helpers.php).
+ * Ownership is tracked the same way contact.php itself tracks it: the
+ * verified session user_id when logged in, otherwise the signed
+ * rsp_contact_ids cookie set when a message is first submitted (see
+ * contact_cookie_helpers.php).
  *
- * SECURITY: this used to trust the raw rsp_contact_ids cookie value
- * as-is, for every visitor regardless of login state. Since that cookie
- * held plain sequential contact_messages IDs with no signature, any
- * visitor could edit it in devtools to include other people's message
- * IDs and this endpoint would return their full conversations, replies
- * included. It's now verified (rejecting any tampered value) and, for
- * logged-in visitors, ignored entirely in favor of the session email —
- * matching contact.php's own ownership logic exactly.
+ * SECURITY FIX: this used to match logged-in visitors by comparing
+ * contact_messages.email to $_SESSION['user']['email']. Since signup.php
+ * never verifies a user actually owns the email they typed in at
+ * registration, anyone could sign up with a target's email address and
+ * this endpoint would hand back that person's entire Customer Service
+ * conversation history, replies included — a cross-account data leak /
+ * impersonation bug. It's now matched on user_id, a value the server sets
+ * itself from the authenticated session at submission time and that a
+ * visitor can't just type into a signup form. Anonymous visitors still use
+ * the signed rsp_contact_ids cookie (already tamper-proof — a forged
+ * cookie value verifies as empty rather than being trusted).
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
 require_once __DIR__ . '/contact_cookie_helpers.php';
+
+// Safety net matching contact.php — in case this polling endpoint is ever
+// hit before contact.php has had a chance to run its schema check.
+$hasUserIdCol = $conn->query("SHOW COLUMNS FROM contact_messages LIKE 'user_id'");
+if ($hasUserIdCol && $hasUserIdCol->num_rows === 0) {
+    $conn->query("ALTER TABLE contact_messages ADD COLUMN user_id INT UNSIGNED NULL AFTER id, ADD INDEX idx_user_id (user_id)");
+}
 
 header('Content-Type: application/json');
 header("X-Frame-Options: DENY");
@@ -34,11 +45,11 @@ header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
 
 $ids = [];
-if (isset($_SESSION['user']) && !empty($_SESSION['user']['email'])) {
-    $sessionEmail = $_SESSION['user']['email'];
+if (isset($_SESSION['user']) && !empty($_SESSION['user']['id'])) {
+    $sessionUserId = (int) $_SESSION['user']['id'];
     session_write_close(); // done reading the session — release the lock now
-    $stmt0 = $conn->prepare("SELECT id FROM contact_messages WHERE email = ? ORDER BY created_at DESC LIMIT 50");
-    $stmt0->bind_param("s", $sessionEmail);
+    $stmt0 = $conn->prepare("SELECT id FROM contact_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 50");
+    $stmt0->bind_param("i", $sessionUserId);
     $stmt0->execute();
     $res0 = $stmt0->get_result();
     while ($r0 = $res0->fetch_assoc()) {
