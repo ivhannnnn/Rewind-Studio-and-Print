@@ -1,22 +1,17 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
-
 header("X-Frame-Options: DENY");
 header("X-Content-Type-Options: nosniff");
-
 /* ── Auth guard ───────────────────────────────────────────────────────── */
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
     header("Location: admin_login.php");
     exit();
 }
-
 $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF-8');
-
 /* ── Sidebar notification badges ($pending_bookings, $unread_messages,
    $new_contact_count) ─────────────────────────────────────────────────── */
 include __DIR__ . "/notify_counts.php";
-
 /* ── Which month are we looking at? ──────────────────────────────────────
    Accepts ?month=YYYY-MM. Falls back to the current month on anything
    malformed so a bad query string can't throw a date error. */
@@ -37,7 +32,6 @@ $prev_month    = date('Y-m', strtotime('-1 month', $ts_first));
 $next_month    = date('Y-m', strtotime('+1 month', $ts_first));
 $is_current_month = ($month_param === date('Y-m'));
 $year_start    = date('Y-01-01', $ts_first);
-
 /* ── What counts as "revenue"? ───────────────────────────────────────────
    Paid       -> payment_status = 'Paid'                (money actually verified)
    Completed  -> status = 'Completed'                    (job fully delivered)
@@ -51,14 +45,12 @@ $rev_labels = [
     'completed' => 'Completed Bookings',
     'all'       => 'All Bookings',
 ];
-
 function counts_as_revenue(string $mode, array $row): bool {
     if ($mode === 'all') return true;
     if ($mode === 'paid') return strtolower(trim($row['payment_status'] ?? '')) === 'paid';
     if ($mode === 'completed') return strtolower(trim($row['status'] ?? '')) === 'completed';
     return false;
 }
-
 /* ── Pull every booking whose event falls in the selected month ─────────── */
 $stmt = $conn->prepare("
     SELECT b.*, u.full_name, u.email
@@ -70,16 +62,13 @@ $stmt = $conn->prepare("
 $stmt->bind_param('ss', $first_of_month, $last_of_month);
 $stmt->execute();
 $month_rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-
 /* ── Bucket revenue per calendar day + build running totals ─────────────── */
 $day_revenue = array_fill(1, $days_in_month, 0.0);
 $day_count   = array_fill(1, $days_in_month, 0);
-
 $total_revenue   = 0.0;
 $total_down      = 0.0;
 $counted_bookings = 0;
 $all_bookings_in_month = count($month_rows);
-
 foreach ($month_rows as $row) {
     $day = (int) date('j', strtotime($row['event_date']));
     if (counts_as_revenue($rev_mode, $row)) {
@@ -93,7 +82,6 @@ foreach ($month_rows as $row) {
     }
 }
 $avg_sale = $counted_bookings > 0 ? $total_revenue / $counted_bookings : 0.0;
-
 /* ── Previous month, for the trend indicator ─────────────────────────────── */
 $prev_first = $prev_month . '-01';
 $prev_last  = date('Y-m-t', strtotime($prev_first));
@@ -117,7 +105,6 @@ if ($prev_revenue > 0) {
 } elseif ($total_revenue > 0) {
     $trend_pct = 100.0; // went from nothing to something
 }
-
 /* ── Year-to-date total (Jan 1 of the viewed year through end of month) ──── */
 $ytd_stmt = $conn->prepare("
     SELECT b.package_price, b.payment_status, b.status
@@ -133,12 +120,10 @@ foreach ($ytd_rows as $row) {
         $ytd_revenue += (float) $row['package_price'];
     }
 }
-
 /* ── Calendar grid math ───────────────────────────────────────────────────
    PHP's 'w' is 0 (Sun) .. 6 (Sat) — used to pad the first week. */
 $leading_blanks = (int) date('w', $ts_first);
 $today_day = $is_current_month ? (int) date('j') : 0;
-
 $printed_at = date('F j, Y · g:i A');
 $peso = fn($n) => '₱' . number_format((float) $n, 2);
 ?>
@@ -188,7 +173,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         font-size: 0.85rem;
     }
     .field select:focus, .field input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
-
     .month-nav { display: flex; align-items: center; gap: 10px; }
     .month-nav .nav-arrow {
         width: 38px; height: 38px; border-radius: 50%;
@@ -204,10 +188,8 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         min-width: 150px;
         text-align: center;
     }
-
     .btn-gold  { background: #ffffff; color: #000000; }
     .btn-ghost { background: #ffffff; color: #000000; border: 1px solid #000000; }
-
     /* ═══ Trend chip ═══ */
     .trend-chip {
         display: inline-flex; align-items: center; gap: 5px;
@@ -217,7 +199,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
     .trend-up   { color: #000000; background: #ffffff; border: 1px solid #000000; }
     .trend-down { color: #000000;   background: #ffffff; border: 1px solid #000000; }
     .trend-flat { color: #000000;   background: #ffffff; border: 1px solid #000000; }
-
     /* ═══ Calendar ═══ */
     .cal-shell {
         background: #ffffff;
@@ -232,8 +213,9 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
     }
     .cal-weekdays, .cal-grid {
         display: grid;
-        grid-template-columns: repeat(7, 1fr);
+        grid-template-columns: repeat(7, minmax(0, 1fr));
         gap: 8px;
+        width: 100%;
     }
     .cal-weekdays {
         margin-bottom: 8px;
@@ -248,6 +230,7 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
     }
     .cal-cell {
         min-height: 78px;
+        min-width: 0;
         border-radius: var(--radius-sm);
         border: 1px solid #000000;
         background: #ffffff;
@@ -255,6 +238,8 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         display: flex;
         flex-direction: column;
         gap: 4px;
+        overflow: hidden;
+        box-sizing: border-box;
     }
     .cal-cell.blank { background: #ffffff; border-color: #000000; }
     .cal-cell.today { border-color: #000000; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
@@ -273,12 +258,23 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         font-weight: 700;
         color: #000000;
         line-height: 1.15;
+        overflow-wrap: break-word;
+        word-break: break-word;
     }
     .cal-booking-count {
         font-size: 0.65rem;
         color: #000000;
+        overflow-wrap: break-word;
     }
-
+    @media (max-width: 480px) {
+        .cal-shell { padding: 14px 8px; }
+        .cal-weekdays, .cal-grid { gap: 4px; }
+        .cal-weekdays span { font-size: 0.58rem; letter-spacing: 0.02em; }
+        .cal-cell { min-height: 56px; padding: 5px 4px; gap: 2px; }
+        .cal-day-num { font-size: 0.68rem; }
+        .cal-amount { font-size: 0.58rem; }
+        .cal-booking-count { font-size: 0.5rem; }
+    }
     /* ═══ Table ═══ */
     .table-shell {
         background: #ffffff;
@@ -312,7 +308,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         border-bottom: none;
         color: #000000;
     }
-
     .pill {
         display: inline-block;
         padding: 3px 12px;
@@ -331,25 +326,20 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
     .pill-completed { color: #000000;   border-color: #000000;  background: #ffffff; }
     .pill-rejected,
     .pill-unpaid    { color: #000000;    border-color: #000000; background: #ffffff; }
-
     .empty-state {
         text-align: center;
         padding: 50px 20px;
         color: #000000;
         font-size: 0.9rem;
     }
-
     .sheet-title-row {
         display: none; /* only shown for print */
     }
-
     /* ═══ Print view ═══ */
     @media print {
         body { background: #ffffff; color: #000000; }
         .sidebar, .report-toolbar, .topbar, .admin-chip { display: none !important; }
-
         .main { width: 100% !important; padding: 0 !important; margin: 0 !important; }
-
         .sheet-title-row {
             display: flex;
             flex-direction: column;
@@ -362,7 +352,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         .sheet-title-row h1 { font-family: 'Poppins', serif; font-size: 1.5rem; color: #000000; }
         .sheet-title-row .sheet-sub { font-size: 0.8rem; color: #000000; margin-top: 4px; }
         .sheet-title-row .printed-at { font-size: 0.72rem; color: #000000; margin-top: 2px; }
-
         .stats { grid-template-columns: repeat(4, 1fr) !important; }
         .stat-card {
             background: #ffffff; border: 1px solid #000000;
@@ -371,7 +360,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         .stat-value, .stat-label { color: #000000; }
         .stat-icon { display: none !important; }
         .trend-chip { border: 1px solid #000000; background: #ffffff; color: #000000; }
-
         .cal-shell, .table-shell {
             background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.15);
             border: 1px solid #000000; backdrop-filter: none !important;
@@ -381,19 +369,15 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         .cal-cell.has-revenue { background: #ffffff; border-color: #000000; }
         .cal-cell.today { border-color: #000000; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
         .cal-day-num, .cal-amount, .cal-booking-count { color: #000000; }
-
         table.sales-table th, table.sales-table td { color: #000000; border-color: #000000; }
         table.sales-table tfoot td { border-top: 2px solid #000000; }
         .pill { border: 1px solid #000000; background: #ffffff; color: #000000; }
-
         @page { size: portrait; margin: 12mm; }
     }
 </style>
 </head>
 <body>
-
 <div class="admin-layout">
-
     <!-- ═══ SIDEBAR ══════════════════════════════════════════════════════ -->
     <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
         <div class="brand">
@@ -443,13 +427,15 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
             </a>
         </nav>
     </aside>
-
     <!-- ═══ MAIN ═════════════════════════════════════════════════════════ -->
     <main class="main">
-
         <!-- Screen-only topbar -->
         <div class="topbar">
             <div class="topbar-left">
+                <button class="sidebar-toggle" id="sidebarToggle"
+                        aria-label="Toggle navigation" aria-expanded="false">
+                    <i class="fas fa-bars" aria-hidden="true"></i>
+                </button>
                 <div>
                     <p class="topbar-eyebrow">Analyze</p>
                     <h1 class="topbar-title">Sales Report</h1>
@@ -460,7 +446,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                 <span><?= $admin_name ?></span>
             </div>
         </div>
-
         <!-- Print-only header sheet -->
         <div class="sheet-title-row">
             <h1>Rewind Studio — Sales Report</h1>
@@ -470,7 +455,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
             </p>
             <p class="printed-at">Printed <?= htmlspecialchars($printed_at, ENT_QUOTES, 'UTF-8') ?></p>
         </div>
-
         <!-- Toolbar: month navigation + revenue mode filter -->
         <div class="report-toolbar">
             <div class="month-nav">
@@ -482,7 +466,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                     <i class="fas fa-chevron-right" aria-hidden="true"></i>
                 </a>
             </div>
-
             <form method="GET" style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end;">
                 <input type="hidden" name="month" value="<?= htmlspecialchars($month_param, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="field">
@@ -503,7 +486,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                 </div>
                 <noscript><button type="submit" class="btn btn-ghost">Apply</button></noscript>
             </form>
-
             <div style="margin-left:auto; display:flex; gap:10px;">
                 <a href="?month=<?= urlencode(date('Y-m')) ?>&rev=<?= urlencode($rev_mode) ?>" class="btn btn-ghost">
                     <i class="fas fa-calendar-day" aria-hidden="true"></i> This Month
@@ -513,12 +495,10 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                 </button>
             </div>
         </div>
-
         <!-- ── Summary stats ───────────────────────────────────────────── -->
         <section aria-label="Sales summary">
             <p class="section-eyebrow">At a glance — <?= htmlspecialchars($month_label, ENT_QUOTES, 'UTF-8') ?></p>
             <div class="stats">
-
                 <div class="stat-card">
                     <div class="stat-icon stat-icon--gold"><i class="fas fa-sack-dollar" aria-hidden="true"></i></div>
                     <div class="stat-body">
@@ -532,7 +512,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                         <?php endif; ?>
                     </div>
                 </div>
-
                 <div class="stat-card">
                     <div class="stat-icon stat-icon--green"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></div>
                     <div class="stat-body">
@@ -540,7 +519,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                         <strong class="stat-value"><?= $peso($total_down) ?></strong>
                     </div>
                 </div>
-
                 <div class="stat-card">
                     <div class="stat-icon stat-icon--blue"><i class="fas fa-calendar-check" aria-hidden="true"></i></div>
                     <div class="stat-body">
@@ -548,7 +526,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                         <strong class="stat-value"><?= $counted_bookings ?> <span style="font-size:1rem;color: #000000;font-weight:500;">/ <?= $all_bookings_in_month ?></span></strong>
                     </div>
                 </div>
-
                 <div class="stat-card">
                     <div class="stat-icon stat-icon--purple"><i class="fas fa-chart-simple" aria-hidden="true"></i></div>
                     <div class="stat-body">
@@ -556,7 +533,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                         <strong class="stat-value"><?= $peso($avg_sale) ?></strong>
                     </div>
                 </div>
-
                 <div class="stat-card">
                     <div class="stat-icon stat-icon--yellow"><i class="fas fa-calendar-days" aria-hidden="true"></i></div>
                     <div class="stat-body">
@@ -564,10 +540,8 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                         <strong class="stat-value"><?= $peso($ytd_revenue) ?></strong>
                     </div>
                 </div>
-
             </div>
         </section>
-
         <!-- ── Calendar ─────────────────────────────────────────────────── -->
         <section aria-label="Revenue calendar" style="margin-top:24px;">
             <p class="section-eyebrow">Revenue by day</p>
@@ -580,7 +554,6 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                     <?php for ($i = 0; $i < $leading_blanks; $i++): ?>
                         <div class="cal-cell blank"></div>
                     <?php endfor; ?>
-
                     <?php for ($d = 1; $d <= $days_in_month; $d++):
                         $rev  = $day_revenue[$d];
                         $cnt  = $day_count[$d];
@@ -599,11 +572,9 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                 </div>
             </div>
         </section>
-
         <!-- ── Detail table ─────────────────────────────────────────────── -->
         <section aria-label="Booking detail" style="margin-top:24px;">
             <p class="section-eyebrow">Booking detail — <?= htmlspecialchars($month_label, ENT_QUOTES, 'UTF-8') ?></p>
-
             <?php if ($all_bookings_in_month > 0): ?>
             <div class="table-shell">
                 <table class="sales-table">
@@ -656,9 +627,16 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                 </div>
             <?php endif; ?>
         </section>
-
     </main>
 </div>
-
+<script>
+/* ── Mobile sidebar toggle ───────────────────────────────────────────── */
+const toggle  = document.getElementById('sidebarToggle');
+const sidebar = document.getElementById('sidebar');
+toggle?.addEventListener('click', () => {
+    const open = sidebar.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open);
+});
+</script>
 </body>
 </html>
