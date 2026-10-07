@@ -78,32 +78,89 @@ $balance = $package_price - $down_payment;
         h2 { margin: 0 0 6px; font-size: 1.4rem; }
         .sub { opacity: .65; font-size: .9rem; margin-bottom: 24px; }
 
+        /* Non-refundable notice + acknowledgment */
+        .refund-notice {
+            display: flex; gap: 10px; align-items: flex-start;
+            padding: 12px 14px; margin-bottom: 20px;
+            background: #fff8e1; border: 1px solid #000; border-radius: 10px;
+            font-size: .85rem; line-height: 1.4;
+        }
+        .refund-notice i { margin-top: 3px; }
+        .refund-agree {
+            display: flex; gap: 8px; align-items: flex-start;
+            margin-bottom: 16px; font-size: .88rem; cursor: pointer;
+        }
+        .refund-agree input { margin-top: 3px; }
+
         /* Pricing table */
        
 
-        /* GCash info box */
-        .gcash-box {
+        /* Payment method QR boxes */
+        .pay-methods-label {
+            font-size: .9rem;
+            opacity: .85;
+            margin-bottom: 10px;
+        }
+        .qr-methods {
+            display: flex;
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        .qr-box {
+            flex: 1;
             background: #ffffff;
             border: 1px solid #000000;
             border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 22px;
+            padding: 14px;
             text-align: center;
         }
-        .gcash-box .gcash-label { font-size: .8rem; opacity: .65; margin-bottom: 4px; }
-        .gcash-box .gcash-number { font-size: 1.25rem; font-weight: 700; color: #000000; letter-spacing: 1px; }
-        .gcash-box .gcash-name   { font-size: .85rem; opacity: .8; }
+        .qr-box img {
+            width: 100%;
+            max-width: 180px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .qr-box .qr-bank-name {
+            font-size: .9rem;
+            font-weight: 700;
+            color: #000000;
+            margin-bottom: 2px;
+        }
+        .qr-box .qr-account-name {
+            font-size: .78rem;
+            opacity: .75;
+            margin-bottom: 2px;
+        }
+        .qr-box .qr-account-number {
+            font-size: .8rem;
+            font-weight: 600;
+            color: #000000;
+            letter-spacing: .5px;
+        }
+        .qr-note {
+            font-size: .75rem;
+            opacity: .6;
+            text-align: center;
+            margin: -12px 0 22px;
+        }
 
         /* Amount pill */
         .amount-pill {
-            display: inline-block;
+            display: block;
+            width: fit-content;
+            margin: 0 auto 22px;
             background: #ffffff;
             border: 1px solid #000000;
             border-radius: 30px;
-            padding: 4px 14px;
-            font-size: .82rem;
-            margin-top: 8px;
+            padding: 6px 16px;
+            font-size: .85rem;
+            font-weight: 600;
             color: #000000;
+            text-align: center;
+        }
+
+        @media (max-width: 500px) {
+            .qr-methods { flex-direction: column; }
         }
 
         /* Upload area */
@@ -178,6 +235,15 @@ $balance = $package_price - $down_payment;
     <h2><i class="fas fa-credit-card" style="color: #000000;margin-right:8px;"></i>Down Payment</h2>
     <p class="sub">Booking #<?= $booking_id ?> — <?= $service ?></p>
 
+    <!-- Non-refundable notice -->
+    <div class="refund-notice" role="note">
+        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+        <div>
+            <strong>Please note:</strong> the down payment is <strong>non-refundable</strong>.
+            Make sure your date and package are final before paying.
+        </div>
+    </div>
+
     <!-- Pricing breakdown -->
     <table class="price-table">
         <tr>
@@ -194,13 +260,27 @@ $balance = $package_price - $down_payment;
         </tr>
     </table>
 
-    <!-- GCash details -->
-    <div class="gcash-box">
-        <div class="gcash-label">Send via GCash to</div>
-        <div class="gcash-number">0912-345-6789</div>
-        <div class="gcash-name">Rewind Studio and Prints</div>
-        <div class="amount-pill">Exact amount: ₱<?= number_format($down_payment, 2) ?></div>
+    <!-- Bank transfer QR codes -->
+    <p class="pay-methods-label">
+        <i class="fas fa-qrcode" style="margin-right:5px;"></i>Scan to pay via
+    </p>
+    <div class="qr-methods">
+        <div class="qr-box">
+            <img src="qr_maribank.jpg" alt="MariBank QR code">
+            <div class="qr-bank-name">MariBank</div>
+            <div class="qr-account-name">Lovely Cres Polbos</div>
+            <div class="qr-account-number">****0332</div>
+        </div>
+        <div class="qr-box">
+            <img src="qr_gotyme.jpg" alt="GoTyme Bank QR code">
+            <div class="qr-bank-name">GoTyme Bank</div>
+            <div class="qr-account-name">Lovely Cres Polbos</div>
+            <div class="qr-account-number">••••••••1787</div>
+        </div>
     </div>
+    <p class="qr-note">Your bank or e-wallet may charge transfer fees.</p>
+
+    <div class="amount-pill">Exact amount: ₱<?= number_format($down_payment, 2) ?></div>
 
     <!-- Upload form -->
     <form action="submit_payment.php" method="POST" enctype="multipart/form-data"
@@ -212,7 +292,7 @@ $balance = $package_price - $down_payment;
 
         <!-- Receipt upload -->
         <label class="upload-label">
-            <i class="fas fa-image" style="margin-right:5px;"></i>GCash Receipt Screenshot
+            <i class="fas fa-image" style="margin-right:5px;"></i>Payment Receipt Screenshot
         </label>
         <div class="upload-box" id="uploadBox">
             <input type="file" name="receipt_image" id="receiptInput"
@@ -229,10 +309,16 @@ $balance = $package_price - $down_payment;
 
         <!-- Reference number -->
         <label class="field-label" for="refInput">
-            <i class="fas fa-hashtag" style="margin-right:4px;"></i>GCash Reference Number
+            <i class="fas fa-hashtag" style="margin-right:4px;"></i>Reference Number
         </label>
         <input type="text" id="refInput" name="reference_number"
                placeholder="e.g. 1234567890" maxlength="20" required>
+
+        <!-- Non-refundable acknowledgment -->
+        <label class="refund-agree" for="agreeNonRefundable">
+            <input type="checkbox" id="agreeNonRefundable" name="agree_nonrefundable" value="1" required>
+            <span>I understand that my ₱<?= number_format($down_payment, 2) ?> down payment is non-refundable.</span>
+        </label>
 
         <button type="submit" class="btn-submit">
             <i class="fas fa-paper-plane" style="margin-right:6px;"></i>Submit Down Payment
@@ -259,9 +345,15 @@ function previewImage(input) {
 }
 
 function validateForm() {
+    if (!document.getElementById('agreeNonRefundable').checked) {
+        alert('Please acknowledge that the down payment is non-refundable.');
+        return false;
+    }
     const ref = document.getElementById('refInput').value.trim();
-    if (!/^\d{10,13}$/.test(ref)) {
-        alert('Please enter a valid GCash reference number (10–13 digits).');
+    // Bank/e-wallet reference numbers vary in length and can include letters,
+    // so this is a looser check than the old GCash-only 10–13 digit rule.
+    if (!/^[A-Za-z0-9]{6,20}$/.test(ref)) {
+        alert('Please enter a valid reference number (6–20 letters/digits).');
         return false;
     }
     return true;

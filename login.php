@@ -717,7 +717,7 @@ if ($login_error || $signup_error) {
                                 <i class="fa-solid fa-film" aria-hidden="true"></i>
                             <?php endif; ?>
                         </div>
-                        <div class="brand-eyebrow">Photography &amp; Prints</div>
+                        <div class="brand-eyebrow">Photography &amp; Print</div>
                         <h1 class="brand-title">Rewind Studio</h1>
                         <p class="brand-sub">Sign in to your account</p>
                     </div>

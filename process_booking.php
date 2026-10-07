@@ -69,10 +69,12 @@ if (!isset($_SESSION['user'])) {
 $user_id = $_SESSION['user']['id'];
 
 // ================= SERVICE PRICES + CATEGORY =================
-// category drives which daily-capacity pool a booking counts against:
+// category drives which availability pool a booking counts against:
 // Studio Services (studio) and Events Services (event) are tracked
-// SEPARATELY — up to 2 bookings/day allowed in EACH pool, since two
-// different people handle studio vs. event bookings.
+// SEPARATELY, since two different people handle studio vs. event bookings.
+//   - Studio: many bookings per day are allowed, as long as each one uses
+//     a DIFFERENT time slot (5 fixed slots per day).
+//   - Event:  only 1 booking per day (no slot system).
 
 $prices = [
 
@@ -102,15 +104,21 @@ $prices = [
     "Family Shoot — Full Session"  => ['price' => 3500, 'category' => 'studio'],
 
     // Other services
-    "Graduation"    => ['price' => 3000, 'category' => 'studio'],
+    "Graduation"    => ['price' => 3500, 'category' => 'studio'],
     "Studio Rental" => ['price' => 1000, 'category' => 'studio'],
-    "Maternity"     => ['price' => 3000, 'category' => 'studio'],
-    "Newborn"       => ['price' => 3500, 'category' => 'studio'],
+    "Maternity"     => ['price' => 4500, 'category' => 'studio'],
+    "Newborn"       => ['price' => 6500, 'category' => 'studio'],
 
 ];
 
 // The 5 fixed time slots studio bookings must choose from.
-$studio_slots = ['9:00-10:00', '10:30-11:30', '1:00-2:00', '2:30-3:30', '4:00-5:00'];
+$studio_slots = ['9:00-10:00 am', '10:30-11:30 am', '1:00-2:00 pm', '2:30-3:30 pm', '4:00-5:00 pm'];
+
+// Family Shoot packages cover up to 5 pax; every additional person is
+// +₱100. This is the single source of truth for the fee — book.php only
+// shows a client-side preview of the same rate for the user's convenience.
+$FAMILY_SHOOT_FREE_PAX_LIMIT = 5;
+$FAMILY_SHOOT_EXTRA_PERSON_RATE = 100;
 
 // ================= PROCESS FORM =================
 
@@ -127,8 +135,19 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     // Rotate the token after use
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-    $service_name = trim($_POST['service_name']);
-    $event_date   = $_POST['event_date'];
+    // ================= NON-REFUNDABLE ACKNOWLEDGMENT =================
+    // The booking form has a required checkbox, but browser-side "required"
+    // can be bypassed, so it is enforced here as well.
+
+    if (empty($_POST['agree_nonrefundable'])) {
+        $_SESSION['booking_error'] =
+            "❌ Please acknowledge that the down payment is non-refundable before submitting.";
+        header("Location: book.php?service=" . urlencode($_POST['service_name'] ?? ''));
+        exit();
+    }
+
+    $service_name = trim($_POST['service_name'] ?? '');
+    $event_date   = $_POST['event_date'] ?? '';
     $event_time   = trim($_POST['event_time'] ?? '');
     $phone        = trim($_POST['phone'] ?? '');
     $notes        = trim($_POST['notes'] ?? '');
@@ -205,9 +224,23 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     }
 
     // ================= PRICE =================
+    // Family Shoot packages cover up to 5 pax; every pax beyond that adds
+    // ₱100 to the package price (and therefore to the 30% down payment).
+    // This is computed here from the submitted family_count — never from
+    // a client-supplied total — so it can't be tampered with in the form.
 
     $package_price = $service_info['price'];
-    $down_payment  = $package_price * 0.30;
+
+    $is_family_shoot = (strpos($service_name, 'Family Shoot') === 0);
+    $extra_person_fee = 0;
+
+    if ($is_family_shoot && $family_count !== null && $family_count > $FAMILY_SHOOT_FREE_PAX_LIMIT) {
+        $extra_pax = $family_count - $FAMILY_SHOOT_FREE_PAX_LIMIT;
+        $extra_person_fee = $extra_pax * $FAMILY_SHOOT_EXTRA_PERSON_RATE;
+        $package_price += $extra_person_fee;
+    }
+
+    $down_payment = $package_price * 0.30;
 
     // ================= LOCK THIS DATE + CATEGORY =================
     // Two customers can otherwise both pass the "is it free?" check at the
@@ -238,7 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     // From here on we hold the lock for this event_date+category, so we
     // MUST release it (via RELEASE_LOCK) before every exit() below.
 
-    // ================= CHECK EXISTING BOOKINGS (per category, max 2/day) ====
+    // ================= CHECK EXISTING BOOKINGS (per category) =================
 
     $check = $conn->prepare("
         SELECT id, event_time
@@ -251,75 +284,110 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $check->execute();
     $existing_rows = $check->get_result()->fetch_all(MYSQLI_ASSOC);
 
-    // Studio: two bookings/day allowed, but never the same time slot twice.
     if ($is_studio) {
-        foreach ($existing_rows as $row) {
-            if ($row['event_time'] === $event_time) {
-                $_SESSION['booking_error'] =
-                    "❌ That time slot is already booked on this date. Please choose another slot.";
-                $conn->query("SELECT RELEASE_LOCK('" . $conn->real_escape_string($lock_name) . "')");
-                header("Location: book.php?service=" . urlencode($service_name));
-                exit();
-            }
+
+        // Studio: the same DATE can be booked by many people — only the
+        // same TIME SLOT is blocked.
+        $taken_slots = array_unique(array_column($existing_rows, 'event_time'));
+
+        if (in_array($event_time, $taken_slots, true)) {
+            $_SESSION['booking_error'] =
+                "❌ That time slot is already booked on this date. Please choose another slot.";
+            $conn->query("SELECT RELEASE_LOCK('" . $conn->real_escape_string($lock_name) . "')");
+            header("Location: book.php?service=" . urlencode($service_name));
+            exit();
         }
-    }
 
-    // Either category: max 2 bookings per day in that pool.
-    if (count($existing_rows) >= 2) {
-        $_SESSION['booking_error'] =
-            ($is_studio
-                ? "❌ Both studio slots for this date are already booked. Please choose another date."
-                : "❌ Both event bookings for this date are already taken. Please choose another date.");
-
-        $conn->query("SELECT RELEASE_LOCK('" . $conn->real_escape_string($lock_name) . "')");
-        header("Location: book.php?service=" . urlencode($service_name));
-        exit();
-    }
-
-    // ================= INSERT BOOKING =================
-
-    $stmt = $conn->prepare("
-        INSERT INTO bookings
-        (
-            user_id, service_name, category, package_price, down_payment,
-            event_date, event_time, location, phone_number, notes,
-            shoot_type, celebrant_name, celebrant_nickname, family_count,
-            celebrant_birthday, theme,
-            client_address, coordination_name, event_type, church, reception, prenup_info,
-            status, payment_status
-        )
-        VALUES
-        (
-            ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?,
-            ?, ?, ?, ?,
-            ?, ?,
-            ?, ?, ?, ?, ?, ?,
-            'Pending', 'Unpaid'
-        )
-    ");
-
-    $stmt->bind_param(
-        "issddssssssssissssssss",
-        $user_id, $service_name, $category, $package_price, $down_payment,
-        $event_date, $event_time, $location, $phone, $notes,
-        $shoot_type, $celebrant_name, $celebrant_nickname, $family_count,
-        $celebrant_birthday, $theme,
-        $client_address, $coordination_name, $event_type, $church, $reception, $prenup_info
-    );
-
-    if ($stmt->execute()) {
-
-        $_SESSION['booking_success'] =
-        "🎉 Booking request submitted successfully!
-
-        Please wait for the administrator to approve your booking.
-        Once approved, you can pay your required down payment.";
+        // Safety net: every slot on this date is already taken.
+        if (count($taken_slots) >= count($studio_slots)) {
+            $_SESSION['booking_error'] =
+                "❌ All studio time slots for this date are already booked. Please choose another date.";
+            $conn->query("SELECT RELEASE_LOCK('" . $conn->real_escape_string($lock_name) . "')");
+            header("Location: book.php?service=" . urlencode($service_name));
+            exit();
+        }
 
     } else {
 
+        // Events: only ONE booking per day (no slot system).
+        if (count($existing_rows) >= 1) {
+            $_SESSION['booking_error'] =
+                "❌ This date is already booked for an event. Only one event booking is allowed per day, please choose another date.";
+            $conn->query("SELECT RELEASE_LOCK('" . $conn->real_escape_string($lock_name) . "')");
+            header("Location: book.php?service=" . urlencode($service_name));
+            exit();
+        }
+    }
+
+    // ================= INSERT BOOKING =================
+    // Wrapped in try/catch: on PHP 8.1+ mysqli throws exceptions instead of
+    // returning false, and without this the lock above would stay held and
+    // the visitor would see a raw fatal error.
+
+    try {
+
+        $stmt = $conn->prepare("
+            INSERT INTO bookings
+            (
+                user_id, service_name, category, package_price, down_payment,
+                event_date, event_time, location, phone_number, notes,
+                shoot_type, celebrant_name, celebrant_nickname, family_count,
+                celebrant_birthday, theme,
+                client_address, coordination_name, event_type, church, reception, prenup_info,
+                status, payment_status
+            )
+            VALUES
+            (
+                ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?,
+                ?, ?, ?, ?,
+                ?, ?,
+                ?, ?, ?, ?, ?, ?,
+                'Pending', 'Unpaid'
+            )
+        ");
+
+        $stmt->bind_param(
+            "issddssssssssissssssss",
+            $user_id, $service_name, $category, $package_price, $down_payment,
+            $event_date, $event_time, $location, $phone, $notes,
+            $shoot_type, $celebrant_name, $celebrant_nickname, $family_count,
+            $celebrant_birthday, $theme,
+            $client_address, $coordination_name, $event_type, $church, $reception, $prenup_info
+        );
+
+        if ($stmt->execute()) {
+
+            $success_msg = "🎉 Booking request submitted successfully!
+
+            Please wait for the administrator to approve your booking.
+            Once approved, you can pay your required down payment.
+            Please remember that the down payment is non-refundable.";
+
+            if ($extra_person_fee > 0) {
+                $success_msg .= "
+
+                Note: an extra-person fee of ₱" . number_format($extra_person_fee, 2)
+                    . " was added for " . ($family_count - $FAMILY_SHOOT_FREE_PAX_LIMIT)
+                    . " pax beyond the included 5, bringing your package total to ₱"
+                    . number_format($package_price, 2) . ".";
+            }
+
+            $_SESSION['booking_success'] = $success_msg;
+
+        } else {
+
+            error_log("Booking insert failed: " . $stmt->error);
+            $_SESSION['booking_error'] =
+                "❌ Booking failed. Please try again in a moment.";
+
+        }
+
+    } catch (mysqli_sql_exception $e) {
+
+        error_log("Booking insert exception: " . $e->getMessage());
         $_SESSION['booking_error'] =
-        "Booking failed: " . $stmt->error;
+            "❌ Booking failed. Please try again in a moment.";
 
     }
 

@@ -17,7 +17,7 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrf_token = $_SESSION['csrf_token'];
 /* ── Fetch bookings awaiting payment verification ──────────────────────── */
-$pending = $conn->query("
+$pendingResult = $conn->query("
     SELECT b.*, u.full_name, u.email
     FROM   bookings b
     JOIN   users    u ON b.user_id = u.id
@@ -30,6 +30,27 @@ $pending = $conn->query("
         END,
         b.created_at DESC
 ");
+
+// Pulled into a plain array (rather than left as a mysqli result) because
+// this page now needs to walk the booking set twice — once to build the
+// left-hand list, once to build the right-hand detail panels.
+$bookings = [];
+while ($row = $pendingResult->fetch_assoc()) {
+    $bookings[] = $row;
+}
+
+// The query already sorts "Pending Verification" first, so the first row
+// is the most actionable one — that's what opens by default.
+$initial_id = !empty($bookings) ? (int) $bookings[0]['id'] : null;
+
+$initials = function (string $name): string {
+    $name = trim($name);
+    if ($name === '') return '?';
+    $parts = preg_split('/\s+/', $name);
+    $first = mb_substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
+    return mb_strtoupper($first . $last);
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -42,10 +63,26 @@ $pending = $conn->query("
     <link rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
+        :root {
+            --pm-accent:      #1a1a1a;
+            --pm-border:      #e4e4e7;
+            --pm-border-soft: #ececef;
+            --pm-muted:       #6b6b73;
+            --pm-bg-subtle:   #fafafa;
+            --pm-success:     #0f9d5c;
+            --pm-success-bg:  #e9f8f0;
+            --pm-warning:     #b45309;
+            --pm-warning-bg:  #fef3e2;
+            --pm-danger:      #d63847;
+            --pm-danger-bg:   #fdecee;
+            --pm-info:        #2563eb;
+            --pm-info-bg:     #edf3ff;
+        }
+
         /* ── Receipt lightbox ─────────────────────────────────────────── */
         .lightbox {
             display: none; position: fixed; inset: 0;
-            background: #ffffff; z-index: 9999;
+            background: rgba(20,20,22,0.92); z-index: 9999;
             justify-content: center; align-items: center;
         }
         .lightbox.open { display: flex; }
@@ -57,8 +94,10 @@ $pending = $conn->query("
         .lightbox-close {
             position: absolute; top: 18px; right: 22px;
             background: #ffffff; border: none; color: #000000;
-            font-size: 2rem; cursor: pointer;
+            width: 40px; height: 40px; border-radius: 50%;
+            font-size: 1.6rem; line-height: 1; cursor: pointer;
         }
+
         /* ── Topbar ───────────────────────────────────────────────────── */
         .topbar {
             display: flex; justify-content: space-between;
@@ -70,85 +109,214 @@ $pending = $conn->query("
         .admin-chip { display: flex; align-items: center; gap: 10px; }
         .admin-avatar {
             width: 36px; height: 36px; border-radius: 50%;
-            background: #ffffff;
+            background: var(--pm-accent); color: #fff;
             display: flex; align-items: center; justify-content: center;
-            font-weight: 700;
+            font-weight: 700; font-size: .85rem;
         }
+
         /* ── Flash alert ─────────────────────────────────────────────── */
         .alert {
             padding: 13px 18px; border-radius: 12px;
             margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+            font-size: .88rem;
         }
-        .alert-success { background: #ffffff; border: 1px solid #000000; color: #000000; }
-        .alert-error   { background: #ffffff;  border: 1px solid #000000;  color: #000000; }
-        /* ── Filter tabs ─────────────────────────────────────────────── */
-        .filter-tabs { display: flex; gap: 10px; margin-bottom: 22px; flex-wrap: wrap; }
-        .tab-btn {
-            padding: 8px 18px; border-radius: 30px;
-            background: #ffffff; border: 1px solid #000000;
-            color: #000000; cursor: pointer; font-size: .85rem; transition: .2s;
+        .alert-success { background: var(--pm-success-bg); border: 1px solid #bfe9d3; color: var(--pm-success); }
+        .alert-error   { background: var(--pm-danger-bg);  border: 1px solid #f3c7cc; color: var(--pm-danger); }
+
+        /* ── Two-pane layout: a fast-scanning list on the left, full
+           booking detail (info grid, receipt, actions) on the right. Only
+           one booking's detail is visible at a time. ───────────────────── */
+        .pm-layout {
+            display: flex;
+            gap: 20px;
+            align-items: stretch;
+            height: calc(100vh - 150px);
+            min-height: 480px;
         }
-        .tab-btn.active,
-        .tab-btn:hover { background: #ffffff; border-color: #000000; }
-        /* ── Payment card ─────────────────────────────────────────────── */
+
+        .pm-list-pane {
+            width: 360px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+        }
+        .pm-list-header { padding: 16px 16px 12px; border-bottom: 1px solid var(--pm-border-soft); flex-shrink: 0; }
+        .pm-list-title { font-weight: 700; font-size: 1rem; margin-bottom: 12px; }
+        .pm-list-count { font-weight: 500; color: var(--pm-muted); }
+
+        .pm-search { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
+        .pm-search i { position: absolute; left: 11px; color: var(--pm-muted); font-size: .8rem; }
+        .pm-search input {
+            width: 100%; padding: 8px 10px 8px 30px;
+            border: 1px solid var(--pm-border); border-radius: 8px;
+            font-size: .85rem; font-family: inherit;
+            background: rgba(255, 255, 255, 0.6);
+        }
+        .pm-search input:focus { outline: none; border-color: var(--pm-accent); }
+
+        .pm-filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+        .pm-tab-btn {
+            padding: 6px 12px; border-radius: 20px;
+            background: rgba(255, 255, 255, 0.6); border: 1px solid var(--pm-border);
+            color: var(--pm-muted); cursor: pointer; font-size: .76rem;
+            font-weight: 600; font-family: inherit; transition: .15s;
+            white-space: nowrap;
+        }
+        .pm-tab-btn.active { background: var(--pm-accent); border-color: var(--pm-accent); color: #fff; }
+        .pm-tab-btn:hover:not(.active) { background: rgba(0, 0, 0, 0.04); border-color: #cfcfd4; }
+
+        .pm-list { overflow-y: auto; flex: 1; }
+        .pm-row {
+            width: 100%;
+            display: flex;
+            align-items: flex-start;
+            gap: 11px;
+            padding: 13px 16px;
+            border: none;
+            border-bottom: 1px solid var(--pm-border-soft);
+            background: transparent;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
+            position: relative;
+            transition: background .12s ease;
+        }
+        .pm-row:hover { background: rgba(0, 0, 0, 0.03); }
+        .pm-row.active { background: rgba(241, 245, 255, 0.6); }
+        .pm-row.active::before {
+            content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+            background: var(--pm-accent);
+        }
+        .pm-row-avatar {
+            width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+            background: var(--pm-bg-subtle); border: 1px solid var(--pm-border);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: .74rem; color: var(--pm-accent);
+        }
+        .pm-row-info { min-width: 0; flex: 1; }
+        .pm-row-line1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+        .pm-row-name { font-weight: 700; font-size: .87rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pm-row-amount { font-size: .78rem; font-weight: 700; color: var(--pm-accent); flex-shrink: 0; }
+        .pm-row-service {
+            font-size: .8rem; color: #333338; margin-top: 2px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .pm-row-line3 { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+        .pm-row-date { font-size: .74rem; color: var(--pm-muted); }
+        .pm-row-badge {
+            font-size: .64rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: .02em; padding: 2px 8px; border-radius: 999px;
+        }
+        .pm-row-badge.pending-verification { background: var(--pm-warning-bg); color: var(--pm-warning); }
+        .pm-row-badge.unpaid               { background: #f1f1f3;             color: var(--pm-muted); }
+        .pm-row-badge.paid                 { background: var(--pm-success-bg); color: var(--pm-success); }
+        .pm-list-empty { text-align: center; padding: 40px 16px; color: var(--pm-muted); font-size: .85rem; }
+
+        /* ── Detail pane ──────────────────────────────────────────────── */
+        .pm-detail { flex: 1; min-width: 0; overflow-y: auto; }
+        .pm-detail-panel { display: none; }
+        .pm-detail-panel.active { display: block; }
+        .pm-back-btn {
+            display: none;
+            align-items: center; gap: 7px;
+            background: none; border: none; cursor: pointer;
+            font-size: .85rem; font-weight: 600; color: var(--pm-accent);
+            padding: 4px 0 14px; font-family: inherit;
+        }
+
         .payment-card {
-            background: #ffffff;
-            border: 1px solid #000000;
-            backdrop-filter: blur(14px);
-            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 14px;
             padding: 22px;
-            transition: transform .25s;
-            break-inside: avoid;
-            margin-bottom: 18px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.08);
         }
-        .payment-card:hover { transform: translateY(-4px); }
-        .payment-card h3 { margin: 0 0 4px; font-size: 1rem; }
-        .payment-card .meta { font-size: .82rem; opacity: .6; margin: 0 0 14px; }
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-bottom: 14px; }
-        .info-item label { display: block; font-size: .72rem; opacity: .5; text-transform: uppercase; }
-        .info-item span  { font-size: .92rem; }
-        /* Receipt thumbnail */
+        .payment-card h3 { margin: 0 0 4px; font-size: 1.05rem; }
+        .payment-card .meta { font-size: .85rem; color: var(--pm-muted); margin: 0 0 14px; }
+
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 16px; }
+        .info-item label { display: block; font-size: .7rem; color: var(--pm-muted); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+        .info-item span  { font-size: .92rem; color: #222; }
+
         .receipt-thumb {
-            width: 100%; border-radius: 12px; object-fit: cover; max-height: 200px;
-            border: 1px solid #000000; cursor: zoom-in;
-            margin-bottom: 14px;
+            width: 100%; border-radius: 12px; object-fit: contain; max-height: 320px;
+            background: var(--pm-bg-subtle);
+            border: 1px solid var(--pm-border); cursor: zoom-in;
+            margin-bottom: 16px;
         }
         .no-receipt {
-            background: #ffffff;
-            border: 1px dashed #000000;
+            background: var(--pm-bg-subtle);
+            border: 1px dashed var(--pm-border);
             border-radius: 12px; padding: 22px;
-            text-align: center; opacity: .45; font-size: .85rem;
-            margin-bottom: 14px;
+            text-align: center; color: var(--pm-muted); font-size: .85rem;
+            margin-bottom: 16px;
         }
-        /* Payment status badge */
+        .no-receipt i { display: block; margin-bottom: 8px; font-size: 1.4rem; opacity: .5; }
+
         .pay-badge {
             display: inline-block; padding: 4px 12px;
-            border-radius: 20px; font-size: .78rem; font-weight: 600;
-            margin-bottom: 14px;
+            border-radius: 20px; font-size: .72rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: .02em;
+            margin-bottom: 16px;
         }
-        .pay-badge.pending-verification { background: #ffffff; color: #000000; border: 1px solid #000000; }
-        .pay-badge.unpaid  { background: #ffffff; color: #000000; border: 1px solid #000000; }
-        .pay-badge.paid    { background: #ffffff; color: #000000; border: 1px solid #000000; }
-        /* Action buttons */
+        .pay-badge.pending-verification { background: var(--pm-warning-bg); color: var(--pm-warning); }
+        .pay-badge.unpaid               { background: #f1f1f3;             color: var(--pm-muted); }
+        .pay-badge.paid                 { background: var(--pm-success-bg); color: var(--pm-success); }
+
         .card-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-        .btn { flex: 1; padding: 11px 10px; border: none; border-radius: 10px; cursor: pointer; font-size: .88rem; font-weight: 600; color: #000000; transition: opacity .2s, transform .2s; }
-        .btn:hover { opacity: .86; transform: translateY(-1px); }
-        .btn-approve { background: #ffffff; }
-        .btn-reject  { background: #ffffff; }
-        .btn-view    { background: #ffffff; border: 1px solid #000000; }
-        /* Grid layout */
-        .cards-grid {
-            columns: 2 400px;
-            column-gap: 18px;
+        .btn {
+            flex: 1; padding: 11px 14px; border-radius: 10px; cursor: pointer;
+            font-size: .88rem; font-weight: 600; transition: opacity .2s, transform .2s, background .15s;
+            border: 1px solid var(--pm-border); font-family: inherit;
         }
+        .btn:hover { transform: translateY(-1px); }
+        .btn-approve { background: var(--pm-accent); color: #fff; border-color: var(--pm-accent); }
+        .btn-approve:hover { background: #333338; }
+        .btn-reject  { background: #ffffff; color: var(--pm-danger); border-color: #f3c7cc; }
+        .btn-reject:hover { background: var(--pm-danger-bg); }
+        .btn-view    { background: #ffffff; color: var(--pm-accent); }
+        .btn-view:hover { background: var(--pm-bg-subtle); }
+
+        .status-note { font-size: .9rem; padding: 10px 0; }
+        .status-note.ok  { color: var(--pm-success); }
+        .status-note.wait { color: var(--pm-muted); }
+
         /* Reject modal */
-        .modal-overlay { display: none; position: fixed; inset: 0; background: #ffffff; z-index: 9000; justify-content: center; align-items: center; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(20,20,22,0.45); z-index: 9000; justify-content: center; align-items: center; }
         .modal-overlay.open { display: flex; }
-        .modal-box { background: #ffffff; border: 1px solid #000000; border-radius: 18px; padding: 28px; width: 400px; max-width: 94vw; }
-        .modal-box h3 { margin: 0 0 14px; }
-        .modal-box textarea { width: 100%; padding: 10px; background: #ffffff; border: 1px solid #000000; border-radius: 10px; color: #000000; font-size: .9rem; resize: vertical; min-height: 80px; margin-bottom: 14px; }
+        .modal-box { background: #ffffff; border: 1px solid var(--pm-border); border-radius: 18px; padding: 28px; width: 400px; max-width: 94vw; }
+        .modal-box h3 { margin: 0 0 14px; font-size: 1.1rem; }
+        .modal-box textarea {
+            width: 100%; padding: 10px 13px; background: #ffffff;
+            border: 1px solid var(--pm-border); border-radius: 10px;
+            color: #222; font-size: .9rem; font-family: inherit;
+            resize: vertical; min-height: 80px; margin-bottom: 14px;
+        }
+        .modal-box textarea:focus { outline: none; border-color: var(--pm-accent); }
         .modal-actions { display: flex; gap: 10px; }
-        @media (max-width: 600px) { .cards-grid { columns: 1; } }
+
+        .empty { text-align: center; padding: 70px 20px; color: var(--pm-muted); }
+        .empty i { display: block; margin-bottom: 14px; opacity: .3; }
+
+        /* ── Narrow screens: stack list/detail, one visible at a time ────── */
+        @media (max-width: 900px) {
+            .pm-layout { height: auto; min-height: 0; flex-direction: column; }
+            .pm-list-pane { width: 100%; }
+            .pm-list { max-height: 60vh; }
+            .pm-detail { display: none; }
+            .pm-back-btn { display: inline-flex; }
+            .pm-layout.pm-mobile-detail-open .pm-list-pane { display: none; }
+            .pm-layout.pm-mobile-detail-open .pm-detail { display: block; }
+        }
     </style>
 </head>
 <body>
@@ -204,6 +372,7 @@ $pending = $conn->query("
                 <span><?= $admin_name ?></span>
             </div>
         </div>
+
         <!-- Flash -->
         <?php if (isset($_SESSION['msg'])): ?>
             <?php $msg = $_SESSION['msg']; unset($_SESSION['msg']); ?>
@@ -212,120 +381,176 @@ $pending = $conn->query("
                 <?= htmlspecialchars($msg['text'], ENT_QUOTES, 'UTF-8') ?>
             </div>
         <?php endif; ?>
-        <!-- Filter tabs -->
-        <div class="filter-tabs">
-            <button class="tab-btn active" onclick="filterCards('all', this)">All</button>
-            <button class="tab-btn" onclick="filterCards('pending-verification', this)">
-                <i class="fas fa-hourglass-half"></i> Pending Review
-            </button>
-            <button class="tab-btn" onclick="filterCards('unpaid', this)">
-                <i class="fas fa-clock"></i> Unpaid
-            </button>
-            <button class="tab-btn" onclick="filterCards('paid', this)">
-                <i class="fas fa-circle-check"></i> Paid
-            </button>
-        </div>
-        <?php if ($pending->num_rows > 0): ?>
-        <div class="cards-grid" id="cardsGrid">
-        <?php while ($row = $pending->fetch_assoc()):
-            $id       = (int) $row['id'];
-            $pstatus  = strtolower(trim($row['payment_status']));
-            $pclass   = str_replace(' ', '-', $pstatus);
-            $downpay  = (float) $row['down_payment'];
-            $package  = (float) $row['package_price'];
-        ?>
-            <div class="payment-card" data-status="<?= htmlspecialchars($pclass, ENT_QUOTES) ?>">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-                    <div>
-                        <h3><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></h3>
-                        <p class="meta"><?= htmlspecialchars($row['email'], ENT_QUOTES, 'UTF-8') ?></p>
-                    </div>
-                    <span class="pay-badge <?= $pclass ?>">
-                        <?= htmlspecialchars($row['payment_status'], ENT_QUOTES, 'UTF-8') ?>
-                    </span>
-                </div>
-                <!-- Info grid -->
-                <div class="info-grid">
-                    <div class="info-item">
-                        <label>Booking #</label>
-                        <span>#<?= $id ?></span>
-                    </div>
-                    <div class="info-item">
-                        <label>Service</label>
-                        <span><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></span>
-                    </div>
-                    <div class="info-item">
-                        <label>Package Price</label>
-                        <span>₱<?= number_format($package, 2) ?></span>
-                    </div>
-                    <div class="info-item">
-                        <label>Down Payment (30%)</label>
-                        <span style="color: #000000;font-weight:700;">₱<?= number_format($downpay, 2) ?></span>
-                    </div>
-                    <?php if (!empty($row['reference_number'])): ?>
-                    <div class="info-item">
-                        <label>GCash Reference</label>
-                        <span><?= htmlspecialchars($row['reference_number'], ENT_QUOTES, 'UTF-8') ?></span>
-                    </div>
-                    <?php endif; ?>
-                    <div class="info-item">
-                        <label>Event Date</label>
-                        <span><?= htmlspecialchars(date('M j, Y', strtotime($row['event_date'])), ENT_QUOTES, 'UTF-8') ?></span>
-                    </div>
-                </div>
-                <!-- Receipt image -->
-                <?php if (!empty($row['receipt_image'])): ?>
-                    <img class="receipt-thumb"
-                         src="<?= htmlspecialchars($row['receipt_image'], ENT_QUOTES, 'UTF-8') ?>"
-                         alt="GCash Receipt"
-                         onclick="openLightbox(this.src)">
-                <?php else: ?>
-                    <div class="no-receipt">
-                        <i class="fas fa-image"></i><br>No receipt uploaded yet
-                    </div>
-                <?php endif; ?>
-                <!-- Actions -->
-                <div class="card-actions">
-                    <?php if ($pstatus === 'pending verification'): ?>
-                        <!-- Approve -->
-                        <form method="POST" action="approve_payment.php" style="flex:1;">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
-                            <input type="hidden" name="booking_id" value="<?= $id ?>">
-                            <button type="submit" class="btn btn-approve"
-                                    onclick="return confirm('Approve payment for Booking #<?= $id ?>?')">
-                                <i class="fas fa-check"></i> Approve
-                            </button>
-                        </form>
-                        <!-- Reject (opens modal) -->
-                        <button class="btn btn-reject"
-                                onclick="openRejectModal(<?= $id ?>)">
-                            <i class="fas fa-times"></i> Reject
-                        </button>
-                    <?php elseif ($pstatus === 'paid'): ?>
-                        <span style="color: #000000;font-size:.9rem;">
-                            <i class="fas fa-circle-check"></i> Payment verified
-                        </span>
-                    <?php else: ?>
-                        <span style="opacity:.5;font-size:.9rem;">
-                            <i class="fas fa-hourglass-half"></i> Waiting for customer payment
-                        </span>
-                    <?php endif; ?>
-                </div>
-            </div>
-        <?php endwhile; ?>
-        </div>
-        <?php else: ?>
+
+        <?php if (empty($bookings)): ?>
             <div class="empty">
-                <i class="fas fa-receipt" style="font-size:2.5rem;opacity:.25;display:block;margin-bottom:12px;"></i>
+                <i class="fas fa-receipt" style="font-size:2.5rem"></i>
                 <p>No payment records found.</p>
+            </div>
+        <?php else: ?>
+            <div class="pm-layout" id="pmLayout">
+
+                <!-- ── Left: scannable list of bookings ────────────────── -->
+                <aside class="pm-list-pane">
+                    <div class="pm-list-header">
+                        <div class="pm-list-title">Bookings <span class="pm-list-count">(<?= count($bookings) ?>)</span></div>
+                        <div class="pm-search">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="text" id="pmSearch" placeholder="Search name, email, or reference no…" autocomplete="off">
+                        </div>
+                        <div class="pm-filter-tabs">
+                            <button class="pm-tab-btn active" data-status="all" onclick="pmFilter('all', this)">All</button>
+                            <button class="pm-tab-btn" data-status="pending-verification" onclick="pmFilter('pending-verification', this)">
+                                <i class="fas fa-hourglass-half"></i> Pending Review
+                            </button>
+                            <button class="pm-tab-btn" data-status="unpaid" onclick="pmFilter('unpaid', this)">
+                                <i class="fas fa-clock"></i> Unpaid
+                            </button>
+                            <button class="pm-tab-btn" data-status="paid" onclick="pmFilter('paid', this)">
+                                <i class="fas fa-circle-check"></i> Paid
+                            </button>
+                        </div>
+                    </div>
+                    <div class="pm-list" id="pmList">
+                        <?php foreach ($bookings as $row):
+                            $rid      = (int) $row['id'];
+                            $pstatus  = strtolower(trim($row['payment_status']));
+                            $pclass   = str_replace(' ', '-', $pstatus);
+                            $downpay  = (float) $row['down_payment'];
+                            $searchBlob = mb_strtolower(
+                                $row['full_name'] . ' ' . $row['email'] . ' ' . ($row['reference_number'] ?? '') . ' ' . $row['service_name']
+                            );
+                        ?>
+                            <button
+                                type="button"
+                                class="pm-row<?= ($rid === $initial_id) ? ' active' : '' ?>"
+                                data-id="<?= $rid ?>"
+                                data-status="<?= htmlspecialchars($pclass, ENT_QUOTES, 'UTF-8') ?>"
+                                data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
+                                onclick="pmSelectBooking(<?= $rid ?>)"
+                            >
+                                <div class="pm-row-avatar"><?= htmlspecialchars($initials($row['full_name']), ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="pm-row-info">
+                                    <div class="pm-row-line1">
+                                        <span class="pm-row-name"><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                        <span class="pm-row-amount">₱<?= number_format($downpay, 0) ?></span>
+                                    </div>
+                                    <div class="pm-row-service"><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div class="pm-row-line3">
+                                        <span class="pm-row-badge <?= htmlspecialchars($pclass, ENT_QUOTES, 'UTF-8') ?>">
+                                            <?= htmlspecialchars($row['payment_status'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                        <span class="pm-row-date">#<?= $rid ?> · <?= date('M j', strtotime($row['event_date'])) ?></span>
+                                    </div>
+                                </div>
+                            </button>
+                        <?php endforeach; ?>
+                        <div class="pm-list-empty" id="pmListEmpty" style="display:none;">No bookings match your filters.</div>
+                    </div>
+                </aside>
+
+                <!-- ── Right: full detail for the selected booking ─────── -->
+                <section class="pm-detail" id="pmDetail">
+                    <?php foreach ($bookings as $row):
+                        $rid      = (int) $row['id'];
+                        $pstatus  = strtolower(trim($row['payment_status']));
+                        $pclass   = str_replace(' ', '-', $pstatus);
+                        $downpay  = (float) $row['down_payment'];
+                        $package  = (float) $row['package_price'];
+                    ?>
+                        <div class="pm-detail-panel<?= ($rid === $initial_id) ? ' active' : '' ?>" id="pm-detail-<?= $rid ?>">
+                            <button type="button" class="pm-back-btn" onclick="pmBackToList()">
+                                <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to bookings
+                            </button>
+
+                            <div class="payment-card">
+                                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
+                                    <div>
+                                        <h3><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                        <p class="meta"><?= htmlspecialchars($row['email'], ENT_QUOTES, 'UTF-8') ?></p>
+                                    </div>
+                                </div>
+
+                                <span class="pay-badge <?= htmlspecialchars($pclass, ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars($row['payment_status'], ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+
+                                <div class="info-grid">
+                                    <div class="info-item">
+                                        <label>Booking #</label>
+                                        <span>#<?= $rid ?></span>
+                                    </div>
+                                    <div class="info-item">
+                                        <label>Service</label>
+                                        <span><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+                                    <div class="info-item">
+                                        <label>Package Price</label>
+                                        <span>₱<?= number_format($package, 2) ?></span>
+                                    </div>
+                                    <div class="info-item">
+                                        <label>Down Payment (30%)</label>
+                                        <span style="font-weight:700;">₱<?= number_format($downpay, 2) ?></span>
+                                    </div>
+                                    <?php if (!empty($row['reference_number'])): ?>
+                                    <div class="info-item">
+                                        <label>GCash Reference</label>
+                                        <span><?= htmlspecialchars($row['reference_number'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+                                    <?php endif; ?>
+                                    <div class="info-item">
+                                        <label>Event Date</label>
+                                        <span><?= htmlspecialchars(date('M j, Y', strtotime($row['event_date'])), ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+                                </div>
+
+                                <?php if (!empty($row['receipt_image'])): ?>
+                                    <img class="receipt-thumb"
+                                         src="<?= htmlspecialchars($row['receipt_image'], ENT_QUOTES, 'UTF-8') ?>"
+                                         alt="GCash Receipt"
+                                         onclick="openLightbox(this.src)">
+                                <?php else: ?>
+                                    <div class="no-receipt">
+                                        <i class="fas fa-image"></i>No receipt uploaded yet
+                                    </div>
+                                <?php endif; ?>
+
+                                <div class="card-actions">
+                                    <?php if ($pstatus === 'pending verification'): ?>
+                                        <form method="POST" action="approve_payment.php" style="flex:1;">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                            <input type="hidden" name="booking_id" value="<?= $rid ?>">
+                                            <button type="submit" class="btn btn-approve"
+                                                    onclick="return confirm('Approve payment for Booking #<?= $rid ?>?')">
+                                                <i class="fas fa-check"></i> Approve
+                                            </button>
+                                        </form>
+                                        <button class="btn btn-reject" onclick="openRejectModal(<?= $rid ?>)">
+                                            <i class="fas fa-times"></i> Reject
+                                        </button>
+                                    <?php elseif ($pstatus === 'paid'): ?>
+                                        <span class="status-note ok">
+                                            <i class="fas fa-circle-check"></i> Payment verified
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="status-note wait">
+                                            <i class="fas fa-hourglass-half"></i> Waiting for customer payment
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </section>
             </div>
         <?php endif; ?>
     </main>
 </div>
+
 <!-- ═══ Reject modal ══════════════════════════════════════════════════════ -->
 <div class="modal-overlay" id="rejectModal">
     <div class="modal-box">
-        <h3><i class="fas fa-times-circle" style="color: #000000;margin-right:8px;"></i>Reject Payment</h3>
+        <h3><i class="fas fa-times-circle" style="color: var(--pm-danger, #d63847);margin-right:8px;"></i>Reject Payment</h3>
         <p style="opacity:.7;font-size:.9rem;margin-bottom:14px;">
             The customer will be notified and can re-submit their receipt.
         </p>
@@ -340,21 +565,79 @@ $pending = $conn->query("
         </form>
     </div>
 </div>
+
 <!-- ═══ Lightbox ══════════════════════════════════════════════════════════ -->
 <div class="lightbox" id="lightbox" onclick="closeLightbox()">
     <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
     <img id="lightboxImg" src="" alt="Receipt full view">
 </div>
+
 <script>
-/* ── Filter cards ──────────────────────────────────────────────────────── */
-function filterCards(status, btn) {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.querySelectorAll('.payment-card').forEach(card => {
-        card.style.display =
-            (status === 'all' || card.dataset.status === status) ? '' : 'none';
-    });
+/* ── List <-> detail switching ──────────────────────────────────────────
+   Every booking's detail is already rendered in the DOM (so all the
+   PHP-driven forms/CSRF tokens work exactly as before); we just show/hide
+   which one is visible instead of navigating anywhere. */
+function pmSelectBooking(id) {
+    document.querySelectorAll('.pm-detail-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.pm-row').forEach(r => r.classList.remove('active'));
+
+    const panel = document.getElementById('pm-detail-' + id);
+    const row   = document.querySelector('.pm-row[data-id="' + id + '"]');
+    if (panel) panel.classList.add('active');
+    if (row)   row.classList.add('active');
+
+    document.getElementById('pmLayout')?.classList.add('pm-mobile-detail-open');
+    panel?.scrollTo?.(0, 0);
 }
+
+function pmBackToList() {
+    document.getElementById('pmLayout')?.classList.remove('pm-mobile-detail-open');
+}
+
+/* ── Status filter tabs ─────────────────────────────────────────────── */
+let pmCurrentFilter = 'all';
+
+function pmFilter(status, btn) {
+    pmCurrentFilter = status;
+    document.querySelectorAll('.pm-tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    pmApplyFilters();
+}
+
+/* ── Live search across name / email / reference / service ───────────── */
+const pmSearchInput = document.getElementById('pmSearch');
+pmSearchInput?.addEventListener('input', pmApplyFilters);
+
+function pmApplyFilters() {
+    const q = (pmSearchInput?.value || '').trim().toLowerCase();
+    const rows = document.querySelectorAll('.pm-row');
+    let visibleCount = 0;
+    let firstVisibleId = null;
+    let activeStillVisible = false;
+
+    rows.forEach(row => {
+        const statusOk = pmCurrentFilter === 'all' || row.dataset.status === pmCurrentFilter;
+        const searchOk = !q || (row.dataset.search || '').includes(q);
+        const visible  = statusOk && searchOk;
+
+        row.style.display = visible ? '' : 'none';
+        if (visible) {
+            visibleCount++;
+            if (firstVisibleId === null) firstVisibleId = row.dataset.id;
+            if (row.classList.contains('active')) activeStillVisible = true;
+        }
+    });
+
+    const emptyState = document.getElementById('pmListEmpty');
+    if (emptyState) emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
+
+    // If the currently open booking got filtered out, fall back to the
+    // first still-visible one so the detail pane never shows a stale item.
+    if (!activeStillVisible && firstVisibleId !== null) {
+        pmSelectBooking(firstVisibleId);
+    }
+}
+
 /* ── Reject modal ──────────────────────────────────────────────────────── */
 function openRejectModal(id) {
     document.getElementById('rejectBookingId').value = id;
@@ -363,6 +646,7 @@ function openRejectModal(id) {
 function closeRejectModal() {
     document.getElementById('rejectModal').classList.remove('open');
 }
+
 /* ── Lightbox ──────────────────────────────────────────────────────────── */
 function openLightbox(src) {
     document.getElementById('lightboxImg').src = src;
@@ -371,6 +655,7 @@ function openLightbox(src) {
 function closeLightbox() {
     document.getElementById('lightbox').classList.remove('open');
 }
+
 /* ── Mobile sidebar toggle ───────────────────────────────────────────── */
 const toggle  = document.getElementById('sidebarToggle');
 const sidebar = document.getElementById('sidebar');

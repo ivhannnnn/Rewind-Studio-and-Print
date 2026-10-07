@@ -18,7 +18,7 @@ $preBirthdayPackages = [
     [
         'name'     => 'Photo Studio Only — Package 1',
         'tier'     => 'Pre-Debut · Studio',
-        'icon'     => '📸',
+        'icon'     => '',
         'price'    => 3500,
         'features' => [
             '1 Hour Session',
@@ -29,7 +29,7 @@ $preBirthdayPackages = [
     [
         'name'     => 'Photo Studio Only — Package 2',
         'tier'     => 'Pre-Debut · Studio',
-        'icon'     => '📸',
+        'icon'     => '',
         'price'    => 4500,
         'features' => [
             '1 Hour Session',
@@ -41,7 +41,7 @@ $preBirthdayPackages = [
     [
         'name'     => 'Photo Studio Only — Package 3',
         'tier'     => 'Pre-Debut · Studio',
-        'icon'     => '📸',
+        'icon'     => '',
         'price'    => 5500,
         'features' => [
             '1 Hour 30 Minute Session',
@@ -52,8 +52,7 @@ $preBirthdayPackages = [
     ],
     [
         'name'     => 'Outdoor (Pre-Debut)',
-        'tier'     => 'Pre-Debut · Outdoor',
-        'icon'     => '🌿',
+        'icon'     => '',
         'price'    => 7500,
         'features' => [
             '3 Locations and Outfits',
@@ -84,19 +83,19 @@ $studioAlaCarte = [
         'name'  => 'Studio Rental',
         'desc'  => 'Rent our studio space and lighting set-up for your own shoot.',
         'price' => 1000,
-        'icon'  => '🏠',
+        'icon'  => '',
     ],
     [
         'name'  => 'Maternity',
         'desc'  => 'Gentle, elegant portraits celebrating this chapter before baby arrives.',
-        'price' => 3000,
-        'icon'  => '🤰',
+        'price' => 4500,
+        'icon'  => '',
     ],
     [
         'name'  => 'Newborn',
         'desc'  => 'Soft, safe newborn portraits. Edited photos may take up to 1 month to release.',
-        'price' => 3500,
-        'icon'  => '👶',
+        'price' => 6500,
+        'icon'  => '',
     ],
 ];
 
@@ -110,7 +109,7 @@ $weddingPackages = [
     [
         'name'     => 'Platinum Package',
         'tier'     => 'Prenup + Wedding Day + Video',
-        'icon'     => '👑',
+        'icon'     => '',
         'price'    => 38999,
         'popular'  => true,
         'features' => [
@@ -127,7 +126,7 @@ $weddingPackages = [
     [
         'name'     => 'Gold Package',
         'tier'     => 'Prenup + Wedding Day',
-        'icon'     => '💛',
+        'icon'     => '',
         'price'    => 32999,
         'features' => [
             'Prenup Photoshoot',
@@ -142,7 +141,7 @@ $weddingPackages = [
     [
         'name'     => 'Silver Package',
         'tier'     => 'Wedding Day Only',
-        'icon'     => '💍',
+        'icon'     => '',
         'price'    => 29999,
         'features' => [
             'Wedding Day Photoshoot',
@@ -161,7 +160,7 @@ $portraitPackages = [
     [
         'name'     => 'Diamond Package',
         'tier'     => 'Prenup and Wedding Day',
-        'icon'     => '💎',
+        'icon'     => '',
         'price'    => 19999,
         'popular'  => true,
         'features' => [
@@ -177,7 +176,7 @@ $portraitPackages = [
     [
         'name'     => 'Pearl Package',
         'tier'     => 'On The Day',
-        'icon'     => '🤍',
+        'icon'     => '',
         'price'    => 14499,
         'features' => [
             'Wedding Photo Coverage',
@@ -191,7 +190,7 @@ $portraitPackages = [
     [
         'name'     => 'Amethyst Package',
         'tier'     => 'Prenup Only',
-        'icon'     => '💜',
+        'icon'     => '',
         'price'    => 7999,
         'features' => [
             'Prenup Photoshoot',
@@ -205,18 +204,20 @@ $portraitPackages = [
 ];
 
 // Debut — on-the-day (and pre-debut combo) photo & video packages.
-// Ordered highest to lowest.
+// Ordered highest to lowest. Every tier includes 1 Plain Backdrop for
+// the studio portion of the shoot.
 $debutNote = 'Food, transportation, and accommodation are not included in the package. Any other items or services not explicitly mentioned are also excluded from the package.';
 $debutPackages = [
     [
         'name'     => 'Gen Beta',
         'tier'     => 'Pre-Debut Photo & Video + On-the-Day',
-        'icon'     => '👑',
+        'icon'     => '',
         'price'    => 36499,
         'features' => [
             'Pre-Debut Photoshoot',
             'Pre-Debut Video',
             'On-the-Day Debut Photoshoot',
+            '1 Plain Backdrop',
             'Photo Highlights within 4 days',
             'Video Highlights (SDE)',
             'Full Video',
@@ -227,11 +228,12 @@ $debutPackages = [
     [
         'name'     => 'Gen Alpha',
         'tier'     => 'Pre-Debut Photo + On-the-Day',
-        'icon'     => '💫',
+        'icon'     => '',
         'price'    => 30499,
         'features' => [
             'Pre-Debut Photoshoot',
             'On-the-Day Debut Photoshoot',
+            '1 Plain Backdrop',
             'Photo Highlights within 4 days',
             'Video Highlights (SDE)',
             'Full Video',
@@ -242,10 +244,11 @@ $debutPackages = [
     [
         'name'     => 'Gen Z',
         'tier'     => 'On-the-Day Only',
-        'icon'     => '🌸',
+        'icon'     => '',
         'price'    => 27499,
         'features' => [
             'On-the-Day Debut Photoshoot',
+            '1 Plain Backdrop',
             'Photo Highlights within 4 days',
             'Video Highlights (SDE)',
             'Full Video',
@@ -260,8 +263,8 @@ $services = [
     [
         'name'  => 'Graduation',
         'desc'  => 'Professional graduation photoshoot and coverage to mark your milestone.',
-        'price' => 3000,
-        'icon'  => '🎓',
+        'price' => 3500,
+        'icon'  => '',
     ],
 ];
  
@@ -276,7 +279,7 @@ $services = [
 //     modal) is enough.
 // (Mirrors the same category-scoped logic used in book.php.)
 
-$studio_slots = ['9:00-10:00', '10:30-11:30', '1:00-2:00', '2:30-3:30', '4:00-5:00'];
+$studio_slots = ['9:00-10:00 am', '10:30-11:30 am', '1:00-2:00 pm', '2:30-3:30 pm', '4:00-5:00 pm'];
 
 $studioBookingsPerDate   = [];   // date => count of studio bookings, this pool only
 $studioTakenSlotsPerDate = [];   // date => [slot, slot, ...]
@@ -314,7 +317,7 @@ if (!$eventsQuery) {
 } else {
     while ($row = mysqli_fetch_assoc($eventsQuery)) {
         $dateKey = date('Y-m-d', strtotime($row['event_date']));
-        $eventsByDate[$dateKey] = [
+        $eventsByDate[$dateKey][] = [
             'title'  => htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8'),
             'status' => htmlspecialchars($row['status'], ENT_QUOTES, 'UTF-8'),
         ];
@@ -333,194 +336,228 @@ if (!$eventsQuery) {
     <link rel="stylesheet" href="services_v11.css">
  
     <style>
-        /* ── Modal overlay ───────────────────────────────────────────────────── */
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: #ffffff;
-            z-index: 9999;
-            justify-content: center;
-            align-items: center;
-            padding: 1rem;
-        }
-        .modal-overlay.open { display: flex; }
- 
-        .modal-box {
-            background: #ffffff;
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid #000000;
-            border-top: 2px solid #000000;
-            border-radius: 18px;
-            padding: 2rem 2.25rem;
-            max-width: 420px;
-            width: 100%;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-            position: relative;
-            animation: modalIn .22s ease;
-            text-align: center;
-        }
-        @keyframes modalIn {
-            from { transform: translateY(30px); opacity: 0; }
-            to   { transform: translateY(0);    opacity: 1; }
-        }
- 
-        .modal-close {
-            position: absolute;
-            top: .85rem; right: 1rem;
-            background: #ffffff;
-            border: none;
-            font-size: 1.4rem;
-            cursor: pointer;
-            color: #000000;
-            line-height: 1;
-            transition: color 0.2s ease;
-        }
-        .modal-close:hover { color: #000000; }
- 
-        .modal-icon  { font-size: 2.2rem; margin-bottom: .5rem; }
-        .modal-title {
-            font-family: 'Playfair Display', serif;
-            font-size: 1.35rem;
-            font-weight: 700;
-            margin: 0 0 .4rem;
-            color: #000000;
-        }
-        .modal-date  { color: #000000; margin-bottom: .9rem; font-size: .95rem; }
-        .modal-status-badge {
-            display: inline-block;
-            padding: .3rem .9rem;
-            border-radius: 20px;
-            font-size: .78rem;
-            font-weight: 600;
-            letter-spacing: 0.03em;
-            color: #000000;
-            background: #ffffff !important;
-            border: 1px solid #000000;
-        }
+    /* ── Modal overlay ───────────────────────────────────────────────────── */
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.35);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+        padding: 1rem;
+    }
+    .modal-overlay.open { display: flex; }
 
-        /* ── Category tabs ────────────────────────────────────────────────── */
-        .category-tabs {
-            display: flex;
-            gap: 10px;
-            margin: 0 0 28px;
-            flex-wrap: wrap;
-        }
-        .category-tab {
-            flex: 1 1 200px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 14px 20px;
-            border-radius: 999px;
-            border: 1.5px solid #000000;
-            background: #ffffff;
-            color: #000000;
-            font-weight: 700;
-            font-size: 0.95rem;
-            cursor: pointer;
-            transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
-        }
-        .category-tab:hover { transform: translateY(-2px); }
-        .category-tab.active { background: #000000; color: #ffffff; }
+    .modal-box {
+        background: rgba(255, 255, 255, 0.78);
+        backdrop-filter: var(--blur);
+        -webkit-backdrop-filter: var(--blur);
+        border: 1px solid #000000;
+        border-top: 2px solid #000000;
+        border-radius: var(--radius-md);
+        padding: 1.5rem 1.75rem;
+        max-width: 360px;
+        width: 100%;
+        box-shadow: var(--shadow);
+        position: relative;
+        animation: modalIn .18s ease;
+        text-align: center;
+    }
+    @keyframes modalIn {
+        from { transform: translateY(16px); opacity: 0; }
+        to   { transform: translateY(0);    opacity: 1; }
+    }
 
-        /* ── Accordion (Wedding / Debut) ──────────────────────────────────── */
-        .accordion-section { padding: 0; overflow: visible; margin-bottom: 22px; }
-        .accordion-header {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 18px;
-            background: #ffffff;
-            border: 1px solid #000000;
-            border-top: 2px solid #000000;
-            border-radius: var(--radius-lg);
-            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-            cursor: pointer;
-            padding: 26px 28px;
-            text-align: left;
-            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-        .accordion-header:hover,
-        .accordion-header:focus-visible {
-            transform: translateY(-4px);
-            box-shadow: 0 10px 24px rgba(0,0,0,0.18);
-        }
-        .accordion-header[aria-expanded="true"] {
-            border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-            box-shadow: none;
-        }
+    .modal-close {
+        position: absolute;
+        top: .6rem; right: .75rem;
+        background: transparent;
+        border: none;
+        font-size: 1.2rem;
+        cursor: pointer;
+        color: #000000;
+        line-height: 1;
+        transition: opacity 0.15s ease;
+        opacity: 0.6;
+    }
+    .modal-close:hover { opacity: 1; }
 
-        .accordion-header-left {
-            display: flex;
-            align-items: center;
-            gap: 18px;
-        }
-        .accordion-icon-badge {
-            flex-shrink: 0;
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            border: 1.5px solid #000000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.3rem;
-        }
-        .accordion-header .section-heading {
-            margin: 0;
-            padding: 0;
-            text-align: left;
-        }
-        .accordion-header .section-heading h2 {
-            font-size: 1.35rem;
-        }
-        .accordion-header .section-heading p {
-            margin-top: 4px;
-        }
-        .accordion-tap-hint {
-            font-weight: 600;
-            font-size: 0.8rem;
-            letter-spacing: 0.02em;
-        }
+    .modal-icon  { font-size: 1.7rem; margin-bottom: .35rem; }
+    .modal-title {
+        font-family: 'Poppins', serif;
+        font-size: 1.1rem;
+        font-weight: 700;
+        margin: 0 0 .25rem;
+        color: #000000;
+    }
+    .modal-date  { color: #000000; opacity: 0.65; margin-bottom: .65rem; font-size: .85rem; }
+    .modal-status-badge {
+        display: inline-block;
+        padding: .22rem .7rem;
+        border-radius: 20px;
+        font-size: .7rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: #000000;
+        background: rgba(255,255,255,0.6);
+        border: 1px solid #000000;
+    }
 
-        .accordion-caret {
-            font-size: 1.1rem;
-            transition: transform 0.25s ease;
-            flex-shrink: 0;
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            border: 1px solid #000000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .accordion-header[aria-expanded="true"] .accordion-caret { transform: rotate(180deg); }
+    /* ── Category tabs ────────────────────────────────────────────────── */
+    .category-tabs {
+        display: flex;
+        gap: 8px;
+        margin: 0 0 20px;
+        flex-wrap: wrap;
+    }
+    .category-tab {
+        flex: 1 1 180px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 10px 16px;
+        border-radius: var(--radius-sm);
+        border: 1px solid #000000;
+        background: rgba(255,255,255,0.55);
+        backdrop-filter: var(--blur);
+        -webkit-backdrop-filter: var(--blur);
+        color: #000000;
+        font-weight: 600;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+    }
+    .category-tab:hover {
+        background: rgba(255,255,255,0.78);
+        box-shadow: var(--shadow);
+    }
+    .category-tab.active {
+        background: #000000;
+        border-color: #000000;
+        color: #ffffff;
+    }
 
-        .accordion-body {
-            max-height: 0;
-            overflow: hidden;
-            background: #ffffff;
-            border: 1px solid #000000;
-            border-top: none;
-            border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-            transition: max-height 0.35s ease;
-        }
-        .accordion-body.open { max-height: 20000px; box-shadow: 0 10px 24px rgba(0,0,0,0.18); }
-        .accordion-body-inner { padding: 4px 24px 28px; }
+    /* ── Accordion (Wedding / Debut) ──────────────────────────────────── */
+    .accordion-section { padding: 0; overflow: visible; margin-bottom: 14px; }
+    .accordion-header {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        background: rgba(255, 255, 255, 0.55);
+        backdrop-filter: var(--blur);
+        -webkit-backdrop-filter: var(--blur);
+        border: 1px solid #000000;
+        border-top: 2px solid #000000;
+        border-radius: var(--radius-lg);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        cursor: pointer;
+        padding: 16px 18px;
+        text-align: left;
+        transition: background var(--transition), box-shadow var(--transition);
+    }
+    .accordion-header:hover,
+    .accordion-header:focus-visible {
+        background: rgba(255, 255, 255, 0.78);
+        box-shadow: var(--shadow);
+    }
+    .accordion-header[aria-expanded="true"] {
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        box-shadow: none;
+    }
 
-        .package-group-title {
-            font-family: 'Poppins', serif;
-            font-size: 1.1rem;
-            font-weight: 700;
-            margin: 24px 0 14px;
-        }
-        .package-group-title:first-child { margin-top: 0; }
-    </style>
+    .accordion-header-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .accordion-icon-badge {
+        flex-shrink: 0;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 1px solid #000000;
+        background: rgba(255,255,255,0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+    }
+    .accordion-header .section-heading {
+        margin: 0;
+        padding: 0;
+        text-align: left;
+    }
+    .accordion-header .section-heading h2 {
+        font-size: 1rem;
+        margin: 0;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: #000000;
+    }
+    .accordion-header .section-heading p {
+        margin-top: 2px;
+        font-size: 0.78rem;
+        color: #000000;
+        opacity: 0.65;
+    }
+    .accordion-tap-hint {
+        font-weight: 500;
+        font-size: 0.78rem;
+        letter-spacing: 0.01em;
+        color: #000000;
+        opacity: 0.65;
+    }
+
+    .accordion-caret {
+        font-size: 0.85rem;
+        transition: transform 0.2s ease;
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid #000000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #000000;
+    }
+    .accordion-header[aria-expanded="true"] .accordion-caret { transform: rotate(180deg); }
+
+    .accordion-body {
+        max-height: 0;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.55);
+        backdrop-filter: var(--blur);
+        -webkit-backdrop-filter: var(--blur);
+        border: 1px solid #000000;
+        border-top: none;
+        border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+        transition: max-height 0.3s ease;
+    }
+    .accordion-body.open { max-height: 20000px; box-shadow: var(--shadow); }
+    .accordion-body-inner { padding: 2px 18px 20px; }
+
+    .package-group-title {
+        font-family: 'Poppins', serif;
+        font-size: 0.95rem;
+        font-weight: 700;
+        margin: 18px 0 10px;
+        color: #000000;
+    }
+    .package-group-title:first-child { margin-top: 0; }
+
+    /* ── Calendar: a date with 1 of 2 daily event slots taken ───────────── */
+    .cal-cell.partial {
+        border: 1px dashed #000000;
+        background: rgba(0, 0, 0, 0.06);
+    }
+</style>
 </head>
 <body>
 
@@ -577,7 +614,9 @@ function render_package_card(array $pkg, bool $loggedIn): void {
             <div>
                 <span class="service-icon" aria-hidden="true"><?= $pkg['icon'] ?></span>
                 <h2><?= htmlspecialchars($pkg['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-                <span class="package-tier"><?= htmlspecialchars($pkg['tier'], ENT_QUOTES, 'UTF-8') ?></span>
+                <?php if (!empty($pkg['tier'])): ?>
+                    <span class="package-tier"><?= htmlspecialchars($pkg['tier'], ENT_QUOTES, 'UTF-8') ?></span>
+                <?php endif; ?>
                 <span class="status-badge">Available</span>
             </div>
         </div>
@@ -638,7 +677,7 @@ function render_alacarte_card(array $item, bool $loggedIn): void {
     <div class="card">
         <div class="service-header">
             <div>
-                <span class="service-icon" aria-hidden="true"><?= $item['icon'] ?? '📷' ?></span>
+                <span class="service-icon" aria-hidden="true"><?= $item['icon'] ?? '' ?></span>
                 <h2><?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?></h2>
                 <span class="status-badge">Available</span>
             </div>
@@ -709,7 +748,7 @@ $loggedIn = isset($_SESSION['user']);
 
     <section class="package-section">
         <div class="section-heading">
-            <h2>Pre-Birthdays (Pre-Debut)</h2>
+            <h2>Debut Package</h2>
             <p>Studio and outdoor portrait sessions ahead of the big day.</p>
         </div>
         <div class="services">
@@ -729,7 +768,7 @@ $loggedIn = isset($_SESSION['user']);
             <div class="card">
                 <div class="service-header">
                     <div>
-                        <span class="service-icon" aria-hidden="true">👨‍👩‍👧‍👦</span>
+                        <span class="service-icon" aria-hidden="true"></span>
                         <h2><?= htmlspecialchars($fam['name'], ENT_QUOTES, 'UTF-8') ?></h2>
                         <span class="status-badge">Available</span>
                     </div>
@@ -828,7 +867,7 @@ $loggedIn = isset($_SESSION['user']);
         <button type="button" class="accordion-header" id="accWeddingBtn"
                 aria-expanded="false" aria-controls="accWeddingBody">
             <span class="accordion-header-left">
-                <span class="accordion-icon-badge" aria-hidden="true">💍</span>
+                <span class="accordion-icon-badge" aria-hidden="true"></span>
                 <span class="section-heading">
                     <h2><i class="fas fa-heart" aria-hidden="true"></i> Wedding</h2>
                     <p class="accordion-tap-hint">Click to view all wedding photo &amp; video packages</p>
@@ -865,9 +904,9 @@ $loggedIn = isset($_SESSION['user']);
         <button type="button" class="accordion-header" id="accDebutBtn"
                 aria-expanded="false" aria-controls="accDebutBody">
             <span class="accordion-header-left">
-                <span class="accordion-icon-badge" aria-hidden="true">🥂</span>
+                <span class="accordion-icon-badge" aria-hidden="true"></span>
                 <span class="section-heading">
-                    <h2><i class="fas fa-champagne-glasses" aria-hidden="true"></i> Debut</h2>
+                    <h2><i class="fas fa-champagne-glasses" aria-hidden="true"></i> Debut (All Inhanced Soft Copies)</h2>
                     <p class="accordion-tap-hint">Click to view all debut photo &amp; video packages</p>
                 </span>
             </span>
@@ -936,6 +975,10 @@ $loggedIn = isset($_SESSION['user']);
             <span class="leg-dot" style="background: #ffffff"></span>
             Completed
         </div>
+        <div class="leg-item">
+            <span class="leg-dot" style="background: rgba(0,0,0,0.06); border: 1px dashed #000000;"></span>
+            1 booking — 1 more slot open
+        </div>
     </div>
     </section>
 
@@ -984,15 +1027,15 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     const serviceIcons = {
-        'Silver Package': '💍', 'Gold Package': '💛', 'Platinum Package': '👑',
-        'Diamond Package': '💎', 'Pearl Package': '🤍', 'Amethyst Package': '💜',
-        'Gen Z': '🌸', 'Gen Alpha': '💫', 'Gen Beta': '👑',
-        'Graduation': '🎓',
-        'Photo Studio Only — Package 1': '📸', 'Photo Studio Only — Package 2': '📸',
-        'Photo Studio Only — Package 3': '📸', 'Outdoor (Pre-Debut)': '🌿',
-        'Studio Rental': '🏠', 'Maternity': '🤰', 'Newborn': '👶',
+        'Silver Package': '', 'Gold Package': '', 'Platinum Package': '',
+        'Diamond Package': '', 'Pearl Package': '', 'Amethyst Package': '',
+        'Gen Z': '', 'Gen Alpha': '', 'Gen Beta': '',
+        'Graduation': '',
+        'Photo Studio Only — Package 1': '', 'Photo Studio Only — Package 2': '',
+        'Photo Studio Only — Package 3': '', 'Outdoor (Pre-Debut)': '',
+        'Studio Rental': '', 'Maternity': '', 'Newborn': '',
     };
-    const defaultServiceIcon = '📷';
+    const defaultServiceIcon = '';
 
     const monthNames = [
         'January', 'February', 'March', 'April', 'May', 'June',
@@ -1012,7 +1055,7 @@ document.addEventListener('DOMContentLoaded', function () {
             weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
         });
 
-        modalIcon.textContent   = serviceIcons[title] ?? '📅';
+        modalIcon.textContent   = serviceIcons[title] ?? '';
         modalTitle.textContent  = title;
         modalDate.textContent   = formatted;
         modalStatus.textContent = status;
@@ -1044,7 +1087,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         selectedInfoEl.innerHTML = `
-            <span class="sel-label">✅ Available</span>
+            <span class="sel-label">Available</span>
             <span class="sel-date">${formatted}</span>
             <button type="button" class="cal-book-btn" id="calBookBtn">
                 Book This Date
@@ -1103,26 +1146,39 @@ document.addEventListener('DOMContentLoaded', function () {
             cell.textContent = day;
             cell.setAttribute('role', 'gridcell');
 
-            const booking = eventsByDate[dateStr];
+            const bookingsToday = eventsByDate[dateStr] || [];
             const isPast  = cellDate < today;
             const isToday = cellDate.getTime() === today.getTime();
 
-            if (booking) {
+            if (bookingsToday.length >= 2) {
+                // Both daily event slots are taken — no further booking possible.
                 cell.classList.add('booked');
-                const color = statusColors[booking.status] ?? '#000000';
+                const first = bookingsToday[0];
+                const color = statusColors[first.status] ?? '#000000';
                 cell.style.background   = color + '22';
                 cell.style.borderColor  = color + '66';
                 cell.style.color        = color;
-                cell.title = `${booking.title} — ${booking.status}`;
+                cell.title = bookingsToday.map(b => `${b.title} — ${b.status}`).join(' | ');
 
                 cell.addEventListener('click', function () {
-                    openModal(booking.title, dateStr, booking.status);
+                    openModal(
+                        bookingsToday.map(b => b.title).join(' & '),
+                        dateStr,
+                        bookingsToday.map(b => b.status).join(' / ')
+                    );
                 });
             } else if (isPast) {
                 cell.classList.add('past');
             } else {
                 if (isToday) cell.classList.add('today');
                 if (dateStr === selectedDateStr) cell.classList.add('selected');
+
+                // One event already booked this day — still selectable for the
+                // second daily slot, but flagged so it's clear it's not empty.
+                if (bookingsToday.length === 1) {
+                    cell.classList.add('partial');
+                    cell.title = `${bookingsToday[0].title} — ${bookingsToday[0].status} (1 more booking possible today)`;
+                }
 
                 cell.addEventListener('click', function () {
                     calGridEl.querySelectorAll('.cal-cell.selected').forEach(function (c) {

@@ -13,6 +13,15 @@
  * own first poll and compares later polls against that baseline — if it
  * differs, something changed server-side and the page reloads itself.
  *
+ * It also returns plain counts (pending_bookings, unread_messages,
+ * new_contact_count) that realtime-poll.js uses to update the sidebar
+ * badges live, without needing a reload.
+ *
+ * IMPORTANT (NULL safety): GROUP_CONCAT silently SKIPS any row whose
+ * concatenated value is NULL. Every nullable column below is wrapped in
+ * IFNULL() so a NULL never makes a row invisible to the signature —
+ * otherwise changes to that row would go undetected.
+ *
  * Returns only the sections relevant to who's logged in: admins get the
  * admin-wide signatures, logged-in customers get their own-booking
  * signatures. No login (e.g. someone hitting this URL directly while
@@ -50,11 +59,17 @@ if ($is_admin) {
     // status, or receipt upload change on any booking flips this.
     $row = $conn->query("
         SELECT COUNT(*) AS c,
-               MD5(GROUP_CONCAT(id, ':', status, ':', payment_status, ':', IFNULL(receipt_image, '')
+               MD5(GROUP_CONCAT(id, ':', IFNULL(status, ''), ':', IFNULL(payment_status, ''), ':', IFNULL(receipt_image, '')
                                  ORDER BY id SEPARATOR '|')) AS sig
         FROM bookings
     ")->fetch_assoc();
     $data['bookings_signature'] = $row['sig'] ?? ('empty-' . $row['c']);
+
+    // Sidebar "Bookings" badge — bookings waiting for admin review.
+    // (Keep this in sync with $pending_bookings in notify_counts.php.)
+    $data['pending_bookings'] = (int) $conn->query(
+        "SELECT COUNT(*) AS c FROM bookings WHERE status = 'Pending'"
+    )->fetch_assoc()['c'];
 
     // Booking-chat unread badge shown in the admin nav on several pages.
     $data['unread_messages'] = (int) $conn->query(
@@ -65,8 +80,8 @@ if ($is_admin) {
     // reply in any (user, booking) thread.
     $row2 = $conn->query("
         SELECT COUNT(*) AS c,
-               MD5(GROUP_CONCAT(user_id, ':', booking_id, ':', cnt, ':', last
-                                 ORDER BY user_id, booking_id SEPARATOR '|')) AS sig
+               MD5(GROUP_CONCAT(user_id, ':', IFNULL(booking_id, 0), ':', cnt, ':', IFNULL(last, '')
+                                 ORDER BY user_id, IFNULL(booking_id, 0) SEPARATOR '|')) AS sig
         FROM (
             SELECT user_id, booking_id, COUNT(*) AS cnt, MAX(created_at) AS last
             FROM messages
@@ -84,7 +99,7 @@ if ($is_admin) {
 
     $row3 = $conn->query("
         SELECT COUNT(*) AS c,
-               MD5(GROUP_CONCAT(cm.id, ':', cm.status, ':', reply_counts.rc
+               MD5(GROUP_CONCAT(cm.id, ':', IFNULL(cm.status, ''), ':', IFNULL(reply_counts.rc, 0)
                                  ORDER BY cm.id SEPARATOR '|')) AS sig
         FROM contact_messages cm
         LEFT JOIN (
@@ -102,7 +117,7 @@ if ($is_user) {
     // booking_status.php — this customer's own bookings only.
     $stmt = $conn->prepare("
         SELECT COUNT(*) AS c,
-               MD5(GROUP_CONCAT(id, ':', status, ':', payment_status ORDER BY id SEPARATOR '|')) AS sig
+               MD5(GROUP_CONCAT(id, ':', IFNULL(status, ''), ':', IFNULL(payment_status, '') ORDER BY id SEPARATOR '|')) AS sig
         FROM bookings
         WHERE user_id = ?
     ");

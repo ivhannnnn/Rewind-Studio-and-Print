@@ -1,4 +1,8 @@
 <?php
+/* Prevents the "Allocation of JIT memory failed" PCRE warning some hosts
+   throw on preg_match() — that warning was leaking into the printed sheet. */
+ini_set('pcre.jit', '0');
+date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
 header("X-Frame-Options: DENY");
@@ -12,46 +16,76 @@ $admin_name = htmlspecialchars($_SESSION['admin']['full_name'], ENT_QUOTES, 'UTF
 /* ── Sidebar notification badges ($pending_bookings, $unread_messages,
    $new_contact_count) ─────────────────────────────────────────────────── */
 include __DIR__ . "/notify_counts.php";
-/* ── Which month are we looking at? ──────────────────────────────────────
-   Accepts ?month=YYYY-MM. Falls back to the current month on anything
-   malformed so a bad query string can't throw a date error. */
-$month_param = $_GET['month'] ?? date('Y-m');
-if (!preg_match('/^\d{4}-\d{2}$/', $month_param)) {
-    $month_param = date('Y-m');
+
+/* ── Letterhead info shown on the printed sheet ──────────────────────────
+   Edit these three lines to match your business details. ──────────────── */
+$biz_name    = "Rewind Studio Print";
+$biz_address = "2F Elly Hill Rd, Manga District, Tagbilaran City, 6300 Bohol";
+$biz_contact = "Tel: 0912-345-6789  |  rewindstudio@email.com";
+
+/* ── Name printed under "prepared by" on the signature line ───────────── */
+$prepared_by = "Ivhan Jedd A. Alias";
+
+/* ── What counts as a sale? ──────────────────────────────────────────────
+   Follows the booking flow used in admin_bookings.php / admin_payments.php:
+     Pending / Approved + payment not verified  -> nothing yet
+     Payment_status = 'Paid' (down payment OK)  -> down payment only
+     Status = 'Completed' (Finish Event)        -> full package price
+     Status = 'Cancelled' + Paid                -> down payment only
+                                                   (non-refundable, so kept)
+     Rejected / Cancelled without payment       -> nothing ────────────────── */
+function sales_amount(array $row): float {
+    $status = strtolower(trim($row['status'] ?? ''));
+    $pay    = strtolower(trim($row['payment_status'] ?? ''));
+
+    if ($status === 'rejected') return 0.0;
+
+    if ($status === 'cancelled') {
+        return ($pay === 'paid') ? (float) ($row['down_payment'] ?? 0) : 0.0;
+    }
+
+    if ($status === 'completed') return (float) $row['package_price'];
+    if ($pay === 'paid')         return (float) ($row['down_payment'] ?? 0);
+    return 0.0;
 }
-$first_of_month = $month_param . '-01';
-$ts_first        = strtotime($first_of_month);
-if ($ts_first === false) {
-    $first_of_month = date('Y-m-01');
-    $ts_first       = strtotime($first_of_month);
+function counts_as_revenue(array $row): bool {
+    return sales_amount($row) > 0;
 }
-$days_in_month = (int) date('t', $ts_first);
-$last_of_month = date('Y-m-t', $ts_first);
-$month_label   = date('F Y', $ts_first);
-$prev_month    = date('Y-m', strtotime('-1 month', $ts_first));
-$next_month    = date('Y-m', strtotime('+1 month', $ts_first));
-$is_current_month = ($month_param === date('Y-m'));
-$year_start    = date('Y-01-01', $ts_first);
-/* ── What counts as "revenue"? ───────────────────────────────────────────
-   Paid       -> payment_status = 'Paid'                (money actually verified)
-   Completed  -> status = 'Completed'                    (job fully delivered)
-   All        -> every booking in range, no filter       (pipeline / booked value) */
-$rev_mode = $_GET['rev'] ?? 'paid';
-if (!in_array($rev_mode, ['paid', 'completed', 'all'], true)) {
-    $rev_mode = 'paid';
+
+/* ── Single month vs. custom date range ──────────────────────────────────
+   Custom range wins whenever ?from= and ?to= are both present and valid
+   (from <= to). Otherwise we fall back to the month picker (?month=YYYY-MM),
+   which defaults to the current month on anything malformed. ─────────── */
+$from_param = $_GET['from'] ?? '';
+$to_param   = $_GET['to']   ?? '';
+$valid_date = fn($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) !== false;
+
+$is_range = $valid_date($from_param) && $valid_date($to_param) && strtotime($from_param) <= strtotime($to_param);
+
+if ($is_range) {
+    $period_start = $from_param;
+    $period_end   = $to_param;
+    $period_label = date('M j, Y', strtotime($period_start)) . ' – ' . date('M j, Y', strtotime($period_end));
+} else {
+    $month_param = $_GET['month'] ?? date('Y-m');
+    if (!preg_match('/^\d{4}-\d{2}$/', $month_param)) {
+        $month_param = date('Y-m');
+    }
+    $period_start = $month_param . '-01';
+    $ts_first     = strtotime($period_start);
+    if ($ts_first === false) {
+        $period_start = date('Y-m-01');
+        $ts_first     = strtotime($period_start);
+    }
+    $days_in_month    = (int) date('t', $ts_first);
+    $period_end       = date('Y-m-t', $ts_first);
+    $period_label     = date('F Y', $ts_first);
+    $prev_month       = date('Y-m', strtotime('-1 month', $ts_first));
+    $next_month       = date('Y-m', strtotime('+1 month', $ts_first));
+    $is_current_month = ($month_param === date('Y-m'));
 }
-$rev_labels = [
-    'paid'      => 'Paid Bookings',
-    'completed' => 'Completed Bookings',
-    'all'       => 'All Bookings',
-];
-function counts_as_revenue(string $mode, array $row): bool {
-    if ($mode === 'all') return true;
-    if ($mode === 'paid') return strtolower(trim($row['payment_status'] ?? '')) === 'paid';
-    if ($mode === 'completed') return strtolower(trim($row['status'] ?? '')) === 'completed';
-    return false;
-}
-/* ── Pull every booking whose event falls in the selected month ─────────── */
+
+/* ── Pull every booking whose event falls in the selected period ────────── */
 $stmt = $conn->prepare("
     SELECT b.*, u.full_name, u.email
     FROM   bookings b
@@ -59,73 +93,74 @@ $stmt = $conn->prepare("
     WHERE  b.event_date BETWEEN ? AND ?
     ORDER  BY b.event_date ASC, b.event_time ASC
 ");
-$stmt->bind_param('ss', $first_of_month, $last_of_month);
+$stmt->bind_param('ss', $period_start, $period_end);
 $stmt->execute();
-$month_rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-/* ── Bucket revenue per calendar day + build running totals ─────────────── */
-$day_revenue = array_fill(1, $days_in_month, 0.0);
-$day_count   = array_fill(1, $days_in_month, 0);
-$total_revenue   = 0.0;
-$total_down      = 0.0;
+$period_rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$all_bookings_in_period = count($period_rows);
+
+/* ── Bucket revenue per calendar day (month mode only) + running totals ─── */
+if (!$is_range) {
+    $day_revenue = array_fill(1, $days_in_month, 0.0);
+    $day_count   = array_fill(1, $days_in_month, 0);
+}
+$total_revenue    = 0.0;
+$total_down       = 0.0;
 $counted_bookings = 0;
-$all_bookings_in_month = count($month_rows);
-foreach ($month_rows as $row) {
-    $day = (int) date('j', strtotime($row['event_date']));
-    if (counts_as_revenue($rev_mode, $row)) {
-        $price = (float) $row['package_price'];
+foreach ($period_rows as $row) {
+    if (counts_as_revenue($row)) {
+        $price = sales_amount($row);
         $down  = (float) $row['down_payment'];
-        $day_revenue[$day] += $price;
-        $day_count[$day]   += 1;
-        $total_revenue     += $price;
-        $total_down        += $down;
-        $counted_bookings  += 1;
+        $total_revenue    += $price;
+        $total_down       += $down;
+        $counted_bookings += 1;
+        if (!$is_range) {
+            $day = (int) date('j', strtotime($row['event_date']));
+            $day_revenue[$day] += $price;
+            $day_count[$day]   += 1;
+        }
     }
 }
-$avg_sale = $counted_bookings > 0 ? $total_revenue / $counted_bookings : 0.0;
-/* ── Previous month, for the trend indicator ─────────────────────────────── */
-$prev_first = $prev_month . '-01';
-$prev_last  = date('Y-m-t', strtotime($prev_first));
-$prev_stmt  = $conn->prepare("
-    SELECT b.package_price, b.payment_status, b.status
-    FROM   bookings b
-    WHERE  b.event_date BETWEEN ? AND ?
-");
-$prev_stmt->bind_param('ss', $prev_first, $prev_last);
-$prev_stmt->execute();
-$prev_rows = $prev_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$prev_revenue = 0.0;
-foreach ($prev_rows as $row) {
-    if (counts_as_revenue($rev_mode, $row)) {
-        $prev_revenue += (float) $row['package_price'];
-    }
-}
-$trend_pct = null;
-if ($prev_revenue > 0) {
-    $trend_pct = (($total_revenue - $prev_revenue) / $prev_revenue) * 100;
-} elseif ($total_revenue > 0) {
-    $trend_pct = 100.0; // went from nothing to something
-}
-/* ── Year-to-date total (Jan 1 of the viewed year through end of month) ──── */
-$ytd_stmt = $conn->prepare("
-    SELECT b.package_price, b.payment_status, b.status
-    FROM   bookings b
-    WHERE  b.event_date BETWEEN ? AND ?
-");
-$ytd_stmt->bind_param('ss', $year_start, $last_of_month);
-$ytd_stmt->execute();
-$ytd_rows = $ytd_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$ytd_revenue = 0.0;
-foreach ($ytd_rows as $row) {
-    if (counts_as_revenue($rev_mode, $row)) {
-        $ytd_revenue += (float) $row['package_price'];
-    }
-}
-/* ── Calendar grid math ───────────────────────────────────────────────────
+
+/* ── Calendar grid math (month mode only) ─────────────────────────────────
    PHP's 'w' is 0 (Sun) .. 6 (Sat) — used to pad the first week. */
-$leading_blanks = (int) date('w', $ts_first);
-$today_day = $is_current_month ? (int) date('j') : 0;
-$printed_at = date('F j, Y · g:i A');
+if (!$is_range) {
+    $leading_blanks = (int) date('w', $ts_first);
+    $today_day = $is_current_month ? (int) date('j') : 0;
+}
 $peso = fn($n) => '₱' . number_format((float) $n, 2);
+
+/* ── Booking "type" label ─────────────────────────────────────────────────
+   service_name is often blank, so fall back to the category-specific field:
+   studio bookings  -> shoot_type   (e.g. "Portrait", "Graduation")
+   event bookings   -> event_type   (e.g. "Wedding", "Birthday")
+   If everything is empty, fall back to just the category. ───────────────── */
+$booking_type_label = function (array $row): string {
+    $name = trim($row['service_name'] ?? '');
+    if ($name !== '') return $name;
+    $category = strtolower(trim($row['category'] ?? ''));
+    if ($category === 'studio') {
+        $shoot = trim($row['shoot_type'] ?? '');
+        if ($shoot !== '') return $shoot;
+    } elseif ($category === 'event') {
+        $evt = trim($row['event_type'] ?? '');
+        if ($evt !== '') return $evt;
+    }
+    return $category !== '' ? ucfirst($category) : '—';
+};
+
+/* ── Type cell text: same label, plus a note for cancelled bookings whose
+   non-refundable down payment is still counted as a sale. ──────────────── */
+$type_cell = function (array $row) use ($booking_type_label): string {
+    $label = $booking_type_label($row);
+    if (strtolower(trim($row['status'] ?? '')) === 'cancelled') {
+        $label .= ' (Cancelled – down payment kept)';
+    }
+    return $label;
+};
+
+/* ── Formatted from / to dates, reused in the Booking Detail heading ───── */
+$from_label = date('M j, Y', strtotime($period_start));
+$to_label   = date('M j, Y', strtotime($period_end));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -133,24 +168,23 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
 <link rel="stylesheet" href="theme.css">
     <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sales Report — Rewind Admin</title>
+<title>Rewind Studio Print</title>
 <link rel="stylesheet" href="admin_dashboardv4.css">
 <link rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <style>
-    /* ═══ Toolbar: month nav + revenue-mode filter ═══ */
+    /* ═══ Toolbar: month nav + custom date range picker ═══ */
     .report-toolbar {
         display: flex;
         flex-wrap: wrap;
         gap: 16px;
         align-items: flex-end;
-        background: #ffffff;
-        backdrop-filter: var(--blur);
-        -webkit-backdrop-filter: var(--blur);
-        border: 1px solid #000000;
-        border-top: 2px solid #000000;
+        background: rgba(255, 255, 255, 0.55);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.6);
         border-radius: var(--radius-md);
-        box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        box-shadow: 0 8px 32px rgba(0,0,0,0.08);
         padding: 18px 22px;
         margin-bottom: 22px;
     }
@@ -163,21 +197,28 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         font-weight: 600;
         margin-bottom: 6px;
     }
-    .field select, .field input[type="month"] {
+    .field select, .field input[type="month"], .field input[type="date"] {
         padding: 9px 12px;
         border-radius: var(--radius-sm);
         border: 1px solid #000000;
-        background: #ffffff;
+        background: rgba(255, 255, 255, 0.6);
         color: #000000;
         font-family: 'Inter', sans-serif;
         font-size: 0.85rem;
     }
     .field select:focus, .field input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+    .toolbar-divider {
+        width: 1px;
+        align-self: stretch;
+        background: #000000;
+        opacity: 0.15;
+        margin: 0 2px;
+    }
     .month-nav { display: flex; align-items: center; gap: 10px; }
     .month-nav .nav-arrow {
         width: 38px; height: 38px; border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
-        background: #ffffff; border: 1px solid #000000;
+        background: rgba(255, 255, 255, 0.6); border: 1px solid #000000;
         color: #000000; transition: border-color .2s, color .2s;
     }
     .month-nav .nav-arrow:hover { border-color: #000000; color: #000000; }
@@ -188,6 +229,7 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         min-width: 150px;
         text-align: center;
     }
+    .range-form { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
     .btn-gold  { background: #ffffff; color: #000000; }
     .btn-ghost { background: #ffffff; color: #000000; border: 1px solid #000000; }
     /* ═══ Trend chip ═══ */
@@ -201,15 +243,20 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
     .trend-flat { color: #000000;   background: #ffffff; border: 1px solid #000000; }
     /* ═══ Calendar ═══ */
     .cal-shell {
-        background: #ffffff;
-        backdrop-filter: var(--blur);
-        -webkit-backdrop-filter: var(--blur);
-        border: 1px solid #000000;
-        border-top: 2px solid #000000;
+        background: rgba(255, 255, 255, 0.55);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.6);
         border-radius: var(--radius-md);
-        box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        box-shadow: 0 8px 32px rgba(0,0,0,0.08);
         padding: 22px;
         margin-bottom: 24px;
+    }
+    .cal-shell.cal-unavailable {
+        text-align: center;
+        color: #000000;
+        padding: 40px 22px;
+        font-size: 0.85rem;
     }
     .cal-weekdays, .cal-grid {
         display: grid;
@@ -232,8 +279,8 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         min-height: 78px;
         min-width: 0;
         border-radius: var(--radius-sm);
-        border: 1px solid #000000;
-        background: #ffffff;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background: rgba(255, 255, 255, 0.35);
         padding: 8px 9px;
         display: flex;
         flex-direction: column;
@@ -241,10 +288,10 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
         overflow: hidden;
         box-sizing: border-box;
     }
-    .cal-cell.blank { background: #ffffff; border-color: #000000; }
+    .cal-cell.blank { background: transparent; border-color: transparent; }
     .cal-cell.today { border-color: #000000; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
     .cal-cell.has-revenue {
-        background: #ffffff;
+        background: rgba(255, 255, 255, 0.6);
         border-color: #000000;
     }
     .cal-day-num {
@@ -277,13 +324,12 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
     }
     /* ═══ Table ═══ */
     .table-shell {
-        background: #ffffff;
-        backdrop-filter: var(--blur);
-        -webkit-backdrop-filter: var(--blur);
-        border: 1px solid #000000;
-        border-top: 2px solid #000000;
+        background: rgba(255, 255, 255, 0.55);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.6);
         border-radius: var(--radius-md);
-        box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        box-shadow: 0 8px 32px rgba(0,0,0,0.08);
         padding: 22px;
         overflow-x: auto;
     }
@@ -335,44 +381,95 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
     .sheet-title-row {
         display: none; /* only shown for print */
     }
-    /* ═══ Print view ═══ */
+    .print-summary { display: none; }
+    .print-detail-list { display: none; }
+    .sheet-signature-row { display: none; }
+
+    /* ═══ Print view — plain letterhead sheet, no boxes / cards / badges ═══ */
     @media print {
-        body { background: #ffffff; color: #000000; }
-        .sidebar, .report-toolbar, .topbar, .admin-chip { display: none !important; }
+        * { box-shadow: none !important; border-radius: 0 !important; backdrop-filter: none !important; }
+        body { background: #ffffff; color: #000000; font-family: 'Times New Roman', Times, serif; font-size: 11pt; }
+        .sidebar, .report-toolbar, .topbar, .admin-chip, .sales-note { display: none !important; }
         .main { width: 100% !important; padding: 0 !important; margin: 0 !important; }
+
+        /* Hide every GUI element built for the on-screen dashboard */
+        .stats, .stat-card, .stat-icon,
+        .cal-shell, section[aria-label="Revenue calendar"],
+        .table-shell, .empty-state { display: none !important; }
+
+        /* ── Letterhead: centered stacked lines ── */
         .sheet-title-row {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            display: block;
             text-align: center;
-            border-bottom: 3px solid #000000;
-            padding-bottom: 10px;
-            margin-bottom: 18px;
+            margin-bottom: 24px;
         }
-        .sheet-title-row h1 { font-family: 'Poppins', serif; font-size: 1.5rem; color: #000000; }
-        .sheet-title-row .sheet-sub { font-size: 0.8rem; color: #000000; margin-top: 4px; }
-        .sheet-title-row .printed-at { font-size: 0.72rem; color: #000000; margin-top: 2px; }
-        .stats { grid-template-columns: repeat(4, 1fr) !important; }
-        .stat-card {
-            background: #ffffff; border: 1px solid #000000;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.15); backdrop-filter: none !important;
+        .sheet-title-row .biz-name {
+            font-size: 14pt;
+            font-weight: bold;
+            margin: 0;
+            line-height: 1.5;
         }
-        .stat-value, .stat-label { color: #000000; }
-        .stat-icon { display: none !important; }
-        .trend-chip { border: 1px solid #000000; background: #ffffff; color: #000000; }
-        .cal-shell, .table-shell {
-            background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-            border: 1px solid #000000; backdrop-filter: none !important;
+        .sheet-title-row .biz-address,
+        .sheet-title-row .biz-contact {
+            font-size: 11pt;
+            margin: 0;
+            line-height: 1.5;
+        }
+        .sheet-title-row h1 {
+            font-size: 12pt;
+            font-weight: bold;
+            letter-spacing: 0.06em;
+            margin: 22px 0 0 0;
+        }
+
+        /* ── Booking detail heading (month + from / to dates) ── */
+        section[aria-label="Booking detail"] { margin-top: 10px !important; }
+        section[aria-label="Booking detail"] .section-eyebrow {
+            font-size: 11pt;
+            font-weight: bold;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin: 0;
+        }
+
+        /* ── Simple DATE / payments table, no borders, matching the plain sheet ── */
+        .print-detail-list { display: block; margin: 16px 0 0 0; }
+        table.print-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11pt;
+        }
+        table.print-table th, table.print-table td {
+            border: none;
+            border-bottom: 1px solid #000000;
+            padding: 6px 4px;
+            text-align: left;
+        }
+        table.print-table th {
+            font-weight: normal;
+            text-transform: uppercase;
+            border-bottom: 1px solid #000000;
+        }
+        table.print-table td.amount-col,
+        table.print-table th.amount-col { text-align: left; }
+        table.print-table tfoot td {
+            font-weight: bold;
+            border-bottom: none;
+            border-top: 1px solid #000000;
+        }
+
+        /* ── Signature: "prepared by" then a blank line for the name ── */
+        .sheet-signature-row {
+            display: block;
+            text-align: left;
+            margin-top: 50px;
             break-inside: avoid;
         }
-        .cal-cell { border-color: #000000; background: #ffffff; }
-        .cal-cell.has-revenue { background: #ffffff; border-color: #000000; }
-        .cal-cell.today { border-color: #000000; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
-        .cal-day-num, .cal-amount, .cal-booking-count { color: #000000; }
-        table.sales-table th, table.sales-table td { color: #000000; border-color: #000000; }
-        table.sales-table tfoot td { border-top: 2px solid #000000; }
-        .pill { border: 1px solid #000000; background: #ffffff; color: #000000; }
-        @page { size: portrait; margin: 12mm; }
+        .sheet-signature-row .sig-role { font-size: 11pt; margin: 0 0 30px 0; }
+        .sheet-signature-row .sig-line { border-top: 1px solid #000000; width: 260px; margin-bottom: 4px; }
+        .sheet-signature-row .sig-caption { font-size: 11pt; margin: 0; }
+
+        @page { size: portrait; margin: 16mm; }
     }
 </style>
 </head>
@@ -442,30 +539,39 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                 </div>
             </div>
             <div class="admin-chip">
-                <div class="admin-avatar" aria-hidden="true"><?= strtoupper(substr($_SESSION['admin']['full_name'], 0, 1)) ?></div>
+                <div class="admin-avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($_SESSION['admin']['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></div>
                 <span><?= $admin_name ?></span>
             </div>
         </div>
-        <!-- Print-only header sheet -->
+        <!-- Print-only letterhead header sheet -->
         <div class="sheet-title-row">
-            <h1>Rewind Studio — Sales Report</h1>
-            <p class="sheet-sub">
-                <?= htmlspecialchars($month_label, ENT_QUOTES, 'UTF-8') ?>
-                &nbsp;|&nbsp; Counting: <?= htmlspecialchars($rev_labels[$rev_mode], ENT_QUOTES, 'UTF-8') ?>
-            </p>
-            <p class="printed-at">Printed <?= htmlspecialchars($printed_at, ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="biz-name"><?= htmlspecialchars($biz_name, ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="biz-address"><?= htmlspecialchars($biz_address, ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="biz-contact"><?= htmlspecialchars($biz_contact, ENT_QUOTES, 'UTF-8') ?></p>
+            <h1>SALES REPORT</h1>
         </div>
-        <!-- Toolbar: month navigation + revenue mode filter -->
+        <!-- Toolbar: month navigation + custom date range -->
         <div class="report-toolbar">
+            <?php if (!$is_range): ?>
             <div class="month-nav">
-                <a class="nav-arrow" href="?month=<?= urlencode($prev_month) ?>&rev=<?= urlencode($rev_mode) ?>" aria-label="Previous month">
+                <a class="nav-arrow" href="?month=<?= urlencode($prev_month) ?>" aria-label="Previous month">
                     <i class="fas fa-chevron-left" aria-hidden="true"></i>
                 </a>
-                <span class="month-title"><?= htmlspecialchars($month_label, ENT_QUOTES, 'UTF-8') ?></span>
-                <a class="nav-arrow" href="?month=<?= urlencode($next_month) ?>&rev=<?= urlencode($rev_mode) ?>" aria-label="Next month">
+                <span class="month-title"><?= htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8') ?></span>
+                <a class="nav-arrow" href="?month=<?= urlencode($next_month) ?>" aria-label="Next month">
                     <i class="fas fa-chevron-right" aria-hidden="true"></i>
                 </a>
             </div>
+            <?php else: ?>
+            <div class="month-nav">
+                <span class="month-title" style="min-width:auto;"><?= htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8') ?></span>
+                <a href="?month=<?= urlencode(date('Y-m')) ?>" class="btn btn-ghost" style="font-size:0.75rem; padding:6px 12px;">
+                    <i class="fas fa-xmark" aria-hidden="true"></i> Clear Range
+                </a>
+            </div>
+            <?php endif; ?>
+
+            <?php if (!$is_range): ?>
             <form method="GET" style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end;">
                 <input type="hidden" name="month" value="<?= htmlspecialchars($month_param, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="field">
@@ -474,20 +580,27 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                            value="<?= htmlspecialchars($month_param, ENT_QUOTES, 'UTF-8') ?>"
                            onchange="document.getElementsByName('month')[0].value=this.value; this.form.submit();">
                 </div>
-                <div class="field">
-                    <label for="rev">Count toward revenue</label>
-                    <select name="rev" id="rev" onchange="this.form.submit();">
-                        <?php foreach ($rev_labels as $val => $label): ?>
-                            <option value="<?= $val ?>" <?= $rev_mode === $val ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <noscript><button type="submit" class="btn btn-ghost">Apply</button></noscript>
             </form>
+            <?php endif; ?>
+
+            <div class="toolbar-divider"></div>
+
+            <form method="GET" class="range-form">
+                <div class="field">
+                    <label for="from">From date</label>
+                    <input type="date" name="from" id="from" required value="<?= $is_range ? htmlspecialchars($period_start, ENT_QUOTES, 'UTF-8') : '' ?>">
+                </div>
+                <div class="field">
+                    <label for="to">To date</label>
+                    <input type="date" name="to" id="to" required value="<?= $is_range ? htmlspecialchars($period_end, ENT_QUOTES, 'UTF-8') : '' ?>">
+                </div>
+                <button type="submit" class="btn btn-ghost">
+                    <i class="fas fa-filter" aria-hidden="true"></i> Print This Range
+                </button>
+            </form>
+
             <div style="margin-left:auto; display:flex; gap:10px;">
-                <a href="?month=<?= urlencode(date('Y-m')) ?>&rev=<?= urlencode($rev_mode) ?>" class="btn btn-ghost">
+                <a href="?month=<?= urlencode(date('Y-m')) ?>" class="btn btn-ghost">
                     <i class="fas fa-calendar-day" aria-hidden="true"></i> This Month
                 </a>
                 <button type="button" class="btn btn-gold" onclick="window.print()">
@@ -495,56 +608,10 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                 </button>
             </div>
         </div>
-        <!-- ── Summary stats ───────────────────────────────────────────── -->
-        <section aria-label="Sales summary">
-            <p class="section-eyebrow">At a glance — <?= htmlspecialchars($month_label, ENT_QUOTES, 'UTF-8') ?></p>
-            <div class="stats">
-                <div class="stat-card">
-                    <div class="stat-icon stat-icon--gold"><i class="fas fa-sack-dollar" aria-hidden="true"></i></div>
-                    <div class="stat-body">
-                        <span class="stat-label">Total Revenue</span>
-                        <strong class="stat-value"><?= $peso($total_revenue) ?></strong>
-                        <?php if ($trend_pct !== null): ?>
-                            <span class="trend-chip <?= $trend_pct > 0 ? 'trend-up' : ($trend_pct < 0 ? 'trend-down' : 'trend-flat') ?>">
-                                <i class="fas <?= $trend_pct > 0 ? 'fa-arrow-trend-up' : ($trend_pct < 0 ? 'fa-arrow-trend-down' : 'fa-minus') ?>" aria-hidden="true"></i>
-                                <?= ($trend_pct > 0 ? '+' : '') . number_format($trend_pct, 1) ?>% vs last month
-                            </span>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon stat-icon--green"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></div>
-                    <div class="stat-body">
-                        <span class="stat-label">Down Payments In</span>
-                        <strong class="stat-value"><?= $peso($total_down) ?></strong>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon stat-icon--blue"><i class="fas fa-calendar-check" aria-hidden="true"></i></div>
-                    <div class="stat-body">
-                        <span class="stat-label"><?= htmlspecialchars($rev_labels[$rev_mode], ENT_QUOTES, 'UTF-8') ?></span>
-                        <strong class="stat-value"><?= $counted_bookings ?> <span style="font-size:1rem;color: #000000;font-weight:500;">/ <?= $all_bookings_in_month ?></span></strong>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon stat-icon--purple"><i class="fas fa-chart-simple" aria-hidden="true"></i></div>
-                    <div class="stat-body">
-                        <span class="stat-label">Avg. Booking Value</span>
-                        <strong class="stat-value"><?= $peso($avg_sale) ?></strong>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon stat-icon--yellow"><i class="fas fa-calendar-days" aria-hidden="true"></i></div>
-                    <div class="stat-body">
-                        <span class="stat-label">Year-to-Date (<?= date('Y', $ts_first) ?>)</span>
-                        <strong class="stat-value"><?= $peso($ytd_revenue) ?></strong>
-                    </div>
-                </div>
-            </div>
-        </section>
-        <!-- ── Calendar ─────────────────────────────────────────────────── -->
+        <!-- ── Calendar (screen only — hidden on print; month mode only) ── -->
         <section aria-label="Revenue calendar" style="margin-top:24px;">
             <p class="section-eyebrow">Revenue by day</p>
+            <?php if (!$is_range): ?>
             <div class="cal-shell">
                 <div class="cal-weekdays">
                     <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span>
@@ -571,51 +638,54 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
                     <?php endfor; ?>
                 </div>
             </div>
+            <?php else: ?>
+            <div class="cal-shell cal-unavailable">
+                Calendar view is available for single-month reports only. Use the booking detail list below to see every date in this custom range.
+            </div>
+            <?php endif; ?>
         </section>
-        <!-- ── Detail table ─────────────────────────────────────────────── -->
+        <!-- ── Detail table (screen) ───────────────────────────────────── -->
         <section aria-label="Booking detail" style="margin-top:24px;">
-            <p class="section-eyebrow">Booking detail — <?= htmlspecialchars($month_label, ENT_QUOTES, 'UTF-8') ?></p>
-            <?php if ($all_bookings_in_month > 0): ?>
+            <p class="section-eyebrow">
+                Booking detail<?= $is_range ? '' : ' — ' . htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8') ?>
+                &nbsp;·&nbsp; From: <?= htmlspecialchars($from_label, ENT_QUOTES, 'UTF-8') ?>
+                &nbsp; To: <?= htmlspecialchars($to_label, ENT_QUOTES, 'UTF-8') ?>
+            </p>
+            <p class="sales-note" style="font-size:0.78rem; margin:0 0 10px 0; color:#000000;">
+                Package Price is the full price of the booking. Payments is what is recorded as sales:
+                the down payment once it is verified (Paid), or the full package price once the event is marked Completed.
+                Cancelled bookings with a verified down payment are included at the down payment amount, since it is non-refundable.
+                Dimmed rows are not counted yet.
+            </p>
+            <?php if ($all_bookings_in_period > 0): ?>
             <div class="table-shell">
                 <table class="sales-table">
                     <thead>
                         <tr>
                             <th>Date</th>
-                            <th>Client</th>
-                            <th>Service</th>
-                            <th>Package Price</th>
-                            <th>Down Payment</th>
-                            <th>Payment</th>
-                            <th>Status</th>
+                            <th>Type</th>
+                            <th style="text-align:right;">Package Price</th>
+                            <th style="text-align:right;">Down Payment</th>
+                            <th style="text-align:right;">Payments</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($month_rows as $row):
-                            $counted = counts_as_revenue($rev_mode, $row);
-                            $pst = strtolower(str_replace(' ', '-', trim($row['payment_status'] ?? 'unpaid')));
-                            $st  = strtolower($row['status'] ?? '');
+                        <?php foreach ($period_rows as $row):
+                            $counted = counts_as_revenue($row);
                         ?>
                         <tr class="<?= $counted ? '' : 'not-counted' ?>">
                             <td><?= htmlspecialchars(date('M j, Y', strtotime($row['event_date'])), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><?= $peso($row['package_price']) ?></td>
-                            <td><?= $peso($row['down_payment']) ?></td>
-                            <td><span class="pill pill-<?= htmlspecialchars($pst === 'pending-verification' ? 'pending' : $pst, ENT_QUOTES, 'UTF-8') ?>">
-                                    <?= htmlspecialchars($row['payment_status'] ?? 'Unpaid', ENT_QUOTES, 'UTF-8') ?>
-                                </span></td>
-                            <td><span class="pill pill-<?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>">
-                                    <?= htmlspecialchars($row['status'], ENT_QUOTES, 'UTF-8') ?>
-                                </span></td>
+                            <td><?= htmlspecialchars($type_cell($row), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td style="text-align:right;"><?= $peso($row['package_price']) ?></td>
+                            <td style="text-align:right;"><?= $peso($row['down_payment']) ?></td>
+                            <td style="text-align:right;"><?= $peso(sales_amount($row)) ?></td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="3">Total (<?= htmlspecialchars($rev_labels[$rev_mode], ENT_QUOTES, 'UTF-8') ?>)</td>
-                            <td><?= $peso($total_revenue) ?></td>
-                            <td><?= $peso($total_down) ?></td>
-                            <td colspan="2"></td>
+                            <td colspan="4">Total</td>
+                            <td style="text-align:right;"><?= $peso($total_revenue) ?></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -623,10 +693,54 @@ $peso = fn($n) => '₱' . number_format((float) $n, 2);
             <?php else: ?>
                 <div class="empty-state">
                     <i class="fas fa-calendar-xmark" style="font-size:2.2rem;margin-bottom:12px;opacity:.3;display:block;"></i>
-                    No bookings scheduled in <?= htmlspecialchars($month_label, ENT_QUOTES, 'UTF-8') ?>.
+                    No bookings scheduled in <?= htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8') ?>.
                 </div>
             <?php endif; ?>
         </section>
+        <!-- Print-only plain DATE / DOWN PAYMENT / PAYMENTS table (only counted bookings) -->
+        <div class="print-detail-list">
+            <?php
+                $print_rows = array_filter($period_rows, fn($row) => counts_as_revenue($row));
+            ?>
+            <?php if (count($print_rows) > 0): ?>
+            <table class="print-table">
+                <thead>
+                    <tr>
+                        <th>DATE</th>
+                        <th>TYPE</th>
+                        <th class="amount-col">package price</th>
+                        <th class="amount-col">down payment</th>
+                        <th class="amount-col">payments</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($print_rows as $row): ?>
+                    <tr>
+                        <td><?= htmlspecialchars(date('M j, Y', strtotime($row['event_date'])), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars($type_cell($row), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td class="amount-col"><?= $peso($row['package_price']) ?></td>
+                        <td class="amount-col"><?= $peso($row['down_payment']) ?></td>
+                        <td class="amount-col"><?= $peso(sales_amount($row)) ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4">TOTAL</td>
+                        <td class="amount-col"><?= $peso($total_revenue) ?></td>
+                    </tr>
+                </tfoot>
+            </table>
+            <?php else: ?>
+                <p>No sales recorded in <?= htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8') ?>.</p>
+            <?php endif; ?>
+        </div>
+        <!-- Print-only signature block -->
+        <div class="sheet-signature-row">
+            <p class="sig-role">Prepared by:</p>
+            <div class="sig-line"></div>
+            <p class="sig-caption"><?= htmlspecialchars($prepared_by, ENT_QUOTES, 'UTF-8') ?></p>
+        </div>
     </main>
 </div>
 <script>

@@ -360,10 +360,7 @@ $faqs = [
         'q' => 'Can I reschedule or cancel my booking?',
         'a' => 'Yes — message us through your account (Messages) or use this contact form as early as possible, and we\'ll help you find a new date. Please check your package terms for cancellation policies.',
     ],
-    [
-        'q' => 'How long until I receive my prints or edited photos/videos?',
-        'a' => 'Turnaround time depends on the package and season, but we always keep you posted through your account\'s Messages. Feel free to ask us for an estimate before booking.',
-    ],
+  
     [
         'q' => 'I already have a booking — where do I message you about it?',
         'a' => 'Log in and open Messages from your dashboard sidebar to chat with us directly about that booking. Use this contact form for general questions instead.',
@@ -641,8 +638,8 @@ $faqs = [
         </div>
 
         <div class="footer-section center">
-            <h2>Rewind Studio and Prints</h2>
-            <p>Turning Your Moments Into Beautiful Prints.</p>
+            <h2>Rewind Studio and Print</h2>
+            <p>Wind Back Your Memories.</p>
             <div class="social-icons">
                 <a href="https://www.facebook.com/rewindstudioandprint"
                    target="_blank"
@@ -655,7 +652,7 @@ $faqs = [
 
         <div class="footer-section">
             <h3>Business Hours</h3>
-            <p>Mon – Sat: 8:00 AM – 6:00 PM</p>
+            <p>Mon – Sat: 9:00 AM – 5:00 PM</p>
             <p>Sunday: Closed</p>
         </div>
 

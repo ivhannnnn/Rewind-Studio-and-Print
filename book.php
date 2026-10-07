@@ -41,14 +41,15 @@ $prices = [
     "Family Shoot — Full Session"  => ['price' => 3500, 'category' => 'studio'],
 
     // Other services
-    "Graduation"    => ['price' => 3000, 'category' => 'studio'],
+    "Graduation"    => ['price' => 3500, 'category' => 'studio'],
     "Studio Rental" => ['price' => 1000, 'category' => 'studio'],
-    "Maternity"     => ['price' => 3000, 'category' => 'studio'],
-    "Newborn"       => ['price' => 3500, 'category' => 'studio'],
+    "Maternity"     => ['price' => 4500, 'category' => 'studio'],
+    "Newborn"       => ['price' => 6500, 'category' => 'studio'],
 ];
 
 // The 5 fixed time slots studio bookings choose from.
-$studio_slots = ['9:00-10:00', '10:30-11:30', '1:00-2:00', '2:30-3:30', '4:00-5:00'];
+$studio_slots = ['9:00-10:00 am', '10:30-11:30 am', '1:00-2:00 pm', '2:30-3:30 pm', '4:00-5:00 pm'];
+
 
 $service_key  = $_GET['service'] ?? '';
 $service_info = $prices[$service_key] ?? ['price' => 0, 'category' => 'event'];
@@ -68,6 +69,13 @@ $birthdayRelatedServices = [
 $show_birthday_field = in_array($service_key, $birthdayRelatedServices, true);
 $downPayment  = $price * 0.30;
 
+// Family Shoot packages cover up to 5 pax; every additional person is
+// +₱100 (this mirrors the same rate process_booking.php enforces
+// server-side — see there for the authoritative calculation).
+$isFamilyShoot   = (strpos($service_key, 'Family Shoot') === 0);
+$freePaxLimit    = 5;
+$extraPersonRate = 100;
+
 // Pre-fill the date if the user picked one on the homepage first.
 $prefillDate = '';
 if (!empty($_GET['date'])) {
@@ -82,12 +90,18 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 /* ── Real availability for the calendar, scoped to THIS category ─────────
-   Studio and Events are tracked on separate calendars: up to 2 bookings
-   per day are allowed in EACH pool (two different people handle studio
-   vs. event bookings), enforced server-side in process_booking.php. A
-   date shows as "fully booked" here only once this category has reached
-   2 bookings on it — a date with 2 studio bookings can still be booked
-   for a wedding, and vice versa. */
+   Studio and Events are tracked on separate calendars (two different
+   people handle studio vs. event bookings), enforced server-side in
+   process_booking.php:
+
+     - Studio bookings run on 5 fixed time slots per day. A date is only
+       "fully booked" on the calendar once ALL 5 slots are taken — with
+       2, 3, or 4 slots taken, the date stays open and the slot picker
+       just grays out the individual slots that are already reserved.
+       This lets multiple studio sessions land on the same date as long
+       as they're in different slots.
+     - Event/wedding bookings have no slot system (just a free-text
+       event_time), so only ONE event can be booked per day. */
 $horizon_start = date('Y-m-d');
 $horizon_end   = date('Y-m-d', strtotime('+6 months'));
 
@@ -112,8 +126,22 @@ while ($row = $booked_result->fetch_assoc()) {
     }
 }
 
-// A date is "fully booked" on the calendar once this category has 2.
-$booked_dates = array_keys(array_filter($bookings_per_date, fn($c) => $c >= 2));
+// A date is "fully booked" on the calendar:
+//   - Studio bookings: only once ALL 5 fixed time slots on that date are
+//     taken. Two bookings on the same day is fine as long as they're in
+//     different slots — that's the whole point of having slots.
+//   - Event bookings: as soon as ONE event is booked on that date
+//     (no slot system here, just a free-text event_time).
+if ($is_studio) {
+    $total_slots = count($studio_slots);
+    $booked_dates = array_keys(array_filter(
+        $taken_slots_per_date,
+        fn($slots) => count(array_unique($slots)) >= $total_slots
+    ));
+} else {
+    $booked_dates = array_keys(array_filter($bookings_per_date, fn($c) => $c >= 1));
+}
+
 $booked_dates_json     = json_encode(array_values($booked_dates));
 $taken_slots_json      = json_encode($taken_slots_per_date);
 $studio_slots_json     = json_encode($studio_slots);
@@ -127,6 +155,31 @@ $studio_slots_json     = json_encode($studio_slots);
     <title>Book a Session — Rewind Studio</title>
     <link rel="stylesheet" href="bookingv2.css?v=2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        /* ── Non-refundable down payment notice ── */
+        .refund-notice {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            padding: 12px 14px;
+            margin: 4px 0 10px;
+            background: #fff8e1;
+            border: 1px solid #000;
+            border-radius: 10px;
+            font-size: .88rem;
+            line-height: 1.4;
+        }
+        .refund-notice i { margin-top: 3px; }
+        .refund-agree {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            margin-bottom: 14px;
+            font-size: .9rem;
+            cursor: pointer;
+        }
+        .refund-agree input { margin-top: 3px; }
+    </style>
 </head>
 <body>
 
@@ -232,7 +285,7 @@ $studio_slots_json     = json_encode($studio_slots);
                         </button>
                     <?php endforeach; ?>
                 </div>
-                <small class="field-hint">Slots already taken on your selected date are grayed out. Two studio sessions can be booked per day.</small>
+                <small class="field-hint">Slots already taken on your selected date are grayed out. As long as a slot is free, you can still book that date.</small>
                 <input type="hidden" id="event_time" name="event_time" required>
                 <p class="cal-error" id="slotError" hidden>Please select a date and an available time slot.</p>
             </div>
@@ -246,7 +299,7 @@ $studio_slots_json     = json_encode($studio_slots);
                     id="event_time"
                     name="event_time"
                     required>
-                <small class="field-hint">Up to 2 events can be booked per day.</small>
+                <small class="field-hint">Only 1 event can be booked per day.</small>
             </div>
             <?php endif; ?>
 
@@ -268,14 +321,22 @@ $studio_slots_json     = json_encode($studio_slots);
                     <strong>₱<?php echo number_format($price, 2); ?></strong>
                 </div>
 
+                <div class="summary-row" id="extraFeeRow" hidden>
+                    <span>Extra Person Fee</span>
+                    <strong id="extraFeeValue">₱0.00</strong>
+                </div>
+
                 <div class="summary-row">
                     <span>Required Down Payment (30%)</span>
-                    <strong class="highlight">₱<?php echo number_format($downPayment, 2); ?></strong>
+                    <strong class="highlight" id="downPaymentValue">₱<?php echo number_format($downPayment, 2); ?></strong>
                 </div>
+                <small class="field-hint" style="display:block;margin-top:6px;">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i> The down payment is non-refundable.
+                </small>
             </div>
 
             <div class="process-card">
-                <h3>How it works</h3>
+                <h3>Booking process</h3>
 
                 <div class="step">
                     <div class="step-num">1</div>
@@ -287,7 +348,7 @@ $studio_slots_json     = json_encode($studio_slots);
                 </div>
                 <div class="step">
                     <div class="step-num">3</div>
-                    Pay the required 30% down payment
+                    Pay the required 30% down payment (non-refundable)
                 </div>
                 <div class="step">
                     <div class="step-num">4</div>
@@ -421,6 +482,20 @@ $studio_slots_json     = json_encode($studio_slots);
                     rows="4"
                     placeholder="Tell us more about your event — theme, special requests, etc."></textarea>
             </div>
+
+            <!-- ═══ Non-refundable down payment notice + acknowledgment ═══ -->
+            <div class="refund-notice" role="note">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                <div>
+                    <strong>Down payment is non-refundable.</strong>
+                    Once you pay the 30% down payment for an approved booking, it cannot be refunded.
+                </div>
+            </div>
+
+            <label class="refund-agree" for="agreeNonRefundable">
+                <input type="checkbox" name="agree_nonrefundable" value="1" id="agreeNonRefundable" required>
+                <span>I understand that the down payment is non-refundable.</span>
+            </label>
 
             <button type="submit" class="glass-btn">
                 <i class="fas fa-paper-plane" style="margin-right:8px;"></i>Submit Booking Request
@@ -686,6 +761,52 @@ $studio_slots_json     = json_encode($studio_slots);
                 display.focus();
             }
         });
+    })();
+</script>
+
+<script>
+    // ── Family Shoot: live extra-person fee (+₱100 per pax beyond 5) ────
+    // This is a preview only — process_booking.php recalculates the real
+    // fee server-side from the submitted family_count, so this can't be
+    // tampered with to lower the actual down payment.
+    (function () {
+        const familyCountInput = document.getElementById('family_count');
+        if (!familyCountInput) return; // not a studio booking
+
+        const isFamilyShoot   = <?= $isFamilyShoot ? 'true' : 'false' ?>;
+        const basePrice       = <?= (int) $price ?>;
+        const freePaxLimit    = <?= (int) $freePaxLimit ?>;
+        const extraPersonRate = <?= (int) $extraPersonRate ?>;
+
+        if (!isFamilyShoot) return; // only Family Shoot packages charge per-head
+
+        const extraFeeRow   = document.getElementById('extraFeeRow');
+        const extraFeeValue = document.getElementById('extraFeeValue');
+        const downPaymentEl = document.getElementById('downPaymentValue');
+
+        function peso(n) {
+            return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function recalc() {
+            const count = parseInt(familyCountInput.value, 10);
+            const extraPax = (Number.isFinite(count) && count > freePaxLimit) ? count - freePaxLimit : 0;
+            const extraFee = extraPax * extraPersonRate;
+            const total = basePrice + extraFee;
+            const downPayment = total * 0.30;
+
+            if (extraFee > 0) {
+                extraFeeRow.hidden = false;
+                extraFeeValue.textContent = peso(extraFee);
+            } else {
+                extraFeeRow.hidden = true;
+            }
+
+            downPaymentEl.textContent = peso(downPayment);
+        }
+
+        familyCountInput.addEventListener('input', recalc);
+        recalc();
     })();
 </script>
 

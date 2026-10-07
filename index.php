@@ -34,6 +34,10 @@ if (!$reviewQuery) {
 }
 
 $current = basename($_SERVER['PHP_SELF']);
+
+// ── Photo galleries (read from gallery/event and gallery/studio) ────────────
+require_once __DIR__ . '/gallery_helpers.php';
+$galleries = rewind_galleries();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -44,6 +48,7 @@ $current = basename($_SERVER['PHP_SELF']);
     <title>Rewind Studio and Print</title>
     <link rel="icon" type="image/jpeg" href="logo.jpg">
     <link rel="stylesheet" href="dashboard_v12.css">
+    <?php rewind_gallery_styles(); ?>
     <link rel="stylesheet" href="index-extra.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
@@ -106,7 +111,8 @@ $current = basename($_SERVER['PHP_SELF']);
 
     <div class="portfolio-container">
 
-        <div class="portfolio-item">
+        <?php $eventCount = rewind_gallery_count($galleries, 'event'); ?>
+        <div class="portfolio-item" data-gallery-open="event">
             <img src="wedding.png" alt="Wedding photography sample by Rewind Studio">
             <div class="portfolio-text">
                 <h3>Wedding Video & Photography</h3>
@@ -114,10 +120,19 @@ $current = basename($_SERVER['PHP_SELF']);
                     Timeless and cinematic wedding coverage that captures every emotional
                     and beautiful moment of your special day.
                 </p>
+                <div class="portfolio-actions">
+                    <button type="button" class="portfolio-view-btn" data-gallery-open="event">
+                        <i class="fas fa-images" aria-hidden="true"></i> View event gallery
+                    </button>
+                    <?php if ($eventCount): ?>
+                    <span class="portfolio-count"><?= $eventCount ?> <?= $eventCount === 1 ? 'photo' : 'photos' ?></span>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
 
-        <div class="portfolio-item">
+        <?php $studioCount = rewind_gallery_count($galleries, 'studio'); ?>
+        <div class="portfolio-item" data-gallery-open="studio">
             <img src="sample.jpg" alt="Studio and event coverage sample by Rewind Studio">
             <div class="portfolio-text">
                 <h3>Studio Photography Coverage</h3>
@@ -125,6 +140,14 @@ $current = basename($_SERVER['PHP_SELF']);
                     High-quality portraits, debuts, graduations, and events professionally
                     captured and printed by Rewind Studio.
                 </p>
+                <div class="portfolio-actions">
+                    <button type="button" class="portfolio-view-btn" data-gallery-open="studio">
+                        <i class="fas fa-images" aria-hidden="true"></i> View studio gallery
+                    </button>
+                    <?php if ($studioCount): ?>
+                    <span class="portfolio-count"><?= $studioCount ?> <?= $studioCount === 1 ? 'photo' : 'photos' ?></span>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
 
@@ -240,8 +263,8 @@ $current = basename($_SERVER['PHP_SELF']);
         </div>
 
         <div class="footer-section center">
-            <h2>Rewind Studio and Prints</h2>
-            <p>Wind Back Your Memories<</p>
+            <h2>Rewind Studio and Print</h2>
+            <p>Wind Back Your Memories</p>
             <div class="social-icons">
                 <a href="https://www.facebook.com/rewindstudioandprint"
                    target="_blank"
@@ -269,6 +292,9 @@ $current = basename($_SERVER['PHP_SELF']);
 
 </div><!-- /.admin-layout -->
 
+<!-- ═══════════════════════════ GALLERY POP-UP ══════════════════════════════ -->
+<?php rewind_gallery_dialog($galleries); ?>
+
 <!-- ═══════════════════════════ SCRIPTS ══════════════════════════════════════ -->
 <script>
 document.addEventListener('DOMContentLoaded', () => {
@@ -295,4 +321,4 @@ toggle?.addEventListener('click', () => {
 </script>
 
 </body>
-</html>
+</html> 

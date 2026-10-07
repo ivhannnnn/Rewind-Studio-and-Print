@@ -1,0 +1,298 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   gallery_v1.css — "Our Sample Works" photo galleries
+   Used by index.php and dashboard.php (with gallery_v1.js + gallery_helpers.php).
+   Matches the site's monochrome look: white surfaces, 1px black borders,
+   Poppins headings, Inter body text.
+═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Sample-work cards: clickable + "View gallery" button ───────────────── */
+.portfolio-item[data-gallery-open] {
+    cursor: pointer;
+}
+
+.portfolio-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 24px;
+}
+
+.portfolio-view-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 24px;
+    border-radius: 30px;
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid #000000;
+    font: 600 0.9rem/1.2 'Inter', sans-serif;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+
+.portfolio-view-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.portfolio-count {
+    font-size: 0.85rem;
+    color: #2b2b2b;
+}
+
+@media (max-width: 1024px) {
+    .portfolio-actions { justify-content: center; }
+}
+
+/* ── Page scroll lock while the gallery is open ─────────────────────────── */
+html.gallery-open { overflow: hidden; }
+
+/* ── Dialog ─────────────────────────────────────────────────────────────── */
+.gallery-dialog {
+    width: min(1100px, calc(100vw - 32px));
+    height: min(820px, calc(100vh - 32px));
+    height: min(820px, calc(100dvh - 32px));
+    max-width: none;
+    max-height: none;
+    /* The site's global "* { margin: 0 }" reset removes a dialog's default
+       auto margins, which is what centers it — put them back. */
+    inset: 0;
+    margin: auto;
+    padding: 0;
+    border: 1px solid #000000;
+    border-radius: var(--radius-lg, 24px);
+    background: #ffffff;
+    color: #000000;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.gallery-dialog::backdrop {
+    background: rgba(10, 10, 10, 0.62);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.gallery-dialog[open] {
+    animation: galleryIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gallery-dialog [hidden] { display: none !important; }
+
+@keyframes galleryIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to   { opacity: 1; transform: none; }
+}
+
+.gallery-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.gallery-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 26px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.gallery-title {
+    font-family: 'Poppins', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #000000;
+}
+
+.gallery-title:focus,
+.gallery-title:focus-visible {
+    outline: none;
+    box-shadow: none;
+    border-radius: 0;
+}
+
+.gallery-meta {
+    margin-top: 2px;
+    font-size: 0.85rem;
+    color: #55555a;
+}
+
+.gallery-close,
+.gallery-nav {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #000000;
+    border: 1px solid #000000;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.gallery-close { width: 42px; height: 42px; font-size: 1.05rem; }
+.gallery-close:hover,
+.gallery-nav:hover { background: #000000; color: #ffffff; }
+
+.gallery-close:focus-visible,
+.gallery-nav:focus-visible,
+.gallery-back:focus-visible,
+.gallery-thumb:focus-visible {
+    outline: 2px solid #000000;
+    outline-offset: 3px;
+}
+
+/* ── Grid view (masonry: photos keep their natural shape) ───────────────── */
+.gallery-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 22px 26px 28px;
+    overscroll-behavior: contain;
+}
+
+.gallery-grid {
+    column-count: 3;
+    column-gap: 16px;
+}
+
+.gallery-thumb {
+    display: block;
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 0;
+    break-inside: avoid;
+    overflow: hidden;
+    border: 1px solid #000000;
+    border-radius: var(--radius-md, 16px);
+    background: #efefef;
+    cursor: zoom-in;
+}
+
+.gallery-thumb img {
+    width: 100%;
+    height: auto;
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gallery-thumb:hover img { transform: scale(1.04); }
+
+@media (max-width: 860px) {
+    .gallery-grid { column-count: 2; }
+}
+
+/* ── Single-photo view ──────────────────────────────────────────────────── */
+.gallery-viewer {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.gallery-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #0a0a0a;
+    touch-action: pan-y;
+}
+
+.gallery-viewer-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: contain;
+    transition: opacity 0.2s ease;
+}
+
+.gallery-viewer-img.is-loading { opacity: 0.35; }
+
+.gallery-nav {
+    position: absolute;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    margin-top: -23px;
+}
+
+.gallery-nav--prev { left: 16px; }
+.gallery-nav--next { right: 16px; }
+
+.gallery-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 26px;
+    border-top: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.gallery-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 9px 18px;
+    border-radius: 30px;
+    background: #ffffff;
+    color: #000000;
+    border: 1.5px solid #000000;
+    font: 600 0.85rem/1.2 'Inter', sans-serif;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.gallery-back:hover { background: #000000; color: #ffffff; }
+
+.gallery-caption {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.95rem;
+    color: #000000;
+}
+
+.gallery-counter {
+    flex-shrink: 0;
+    font-size: 0.85rem;
+    color: #55555a;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Phones: fill the screen ────────────────────────────────────────────── */
+@media (max-width: 640px) {
+    .gallery-dialog {
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        border: 0;
+        border-radius: 0;
+    }
+    .gallery-head { padding: 14px 16px; }
+    .gallery-title { font-size: 1.15rem; }
+    .gallery-body { padding: 16px 16px 22px; }
+    .gallery-grid { column-gap: 12px; }
+    .gallery-thumb { margin-bottom: 12px; }
+    .gallery-bar { padding: 12px 16px; gap: 10px; flex-wrap: wrap; }
+    .gallery-caption { order: 3; flex-basis: 100%; }
+    .gallery-counter { margin-left: auto; }
+    .gallery-nav { width: 40px; height: 40px; margin-top: -20px; }
+    .gallery-nav--prev { left: 10px; }
+    .gallery-nav--next { right: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gallery-dialog[open] { animation: none; }
+    .gallery-thumb img,
+    .gallery-viewer-img,
+    .portfolio-view-btn { transition: none; }
+    .gallery-thumb:hover img { transform: none; }
+}

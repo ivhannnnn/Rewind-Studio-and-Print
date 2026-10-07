@@ -18,41 +18,89 @@ if (empty($_SESSION['admin_csrf'])) {
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
 }
 
-/* ── Handle delete ────────────────────────────────────────────────────── */
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
+/* ── Schema safety net ────────────────────────────────────────────────────
+   ARCHIVE FEATURE: users are no longer hard-deleted from an active click —
+   they're archived (hidden from the active list, data kept intact) and can
+   be restored, or permanently deleted later once they're already archived.
+   These columns may not exist yet on older installs, so add them on the
+   fly the same way admin_contact_messages.php patches its replies table. */
+$hasArchivedCol = $conn->query("SHOW COLUMNS FROM users LIKE 'is_archived'");
+if ($hasArchivedCol && $hasArchivedCol->num_rows === 0) {
+    $conn->query("ALTER TABLE users ADD COLUMN is_archived TINYINT(1) NOT NULL DEFAULT 0");
+}
+$hasArchivedAtCol = $conn->query("SHOW COLUMNS FROM users LIKE 'archived_at'");
+if ($hasArchivedAtCol && $hasArchivedAtCol->num_rows === 0) {
+    $conn->query("ALTER TABLE users ADD COLUMN archived_at DATETIME NULL DEFAULT NULL");
+}
+
+/* ── Handle archive / restore / permanent delete ──────────────────────── */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['csrf_token'])) {
+
+    $redirectView = ($_POST['view'] ?? 'active') === 'archived' ? 'archived' : 'active';
 
     if (!hash_equals($_SESSION['admin_csrf'], $_POST['csrf_token'] ?? '')) {
         $_SESSION['msg'] = ['type' => 'error', 'text' => 'Invalid request token.'];
-        header("Location: admin_users.php");
+        header("Location: admin_users.php?view=" . $redirectView);
         exit();
     }
 
-    $id = (int) $_POST['delete_id'];
+    if (isset($_POST['archive_id'])) {
+        $id = (int) $_POST['archive_id'];
+        /* Double safety: never touch admins */
+        $stmt = $conn->prepare("UPDATE users SET is_archived=1, archived_at=NOW() WHERE id=? AND is_admin=0");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $_SESSION['msg'] = ['type' => 'success', 'text' => 'User #' . $id . ' archived. Their data is kept — you can restore them anytime.'];
 
-    /* Double safety: never delete admins */
-    $stmt = $conn->prepare("DELETE FROM users WHERE id=? AND is_admin=0");
-    $stmt->bind_param("i", $id);
-    $stmt->execute();
+    } elseif (isset($_POST['restore_id'])) {
+        $id = (int) $_POST['restore_id'];
+        $stmt = $conn->prepare("UPDATE users SET is_archived=0, archived_at=NULL WHERE id=? AND is_admin=0");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $_SESSION['msg'] = ['type' => 'success', 'text' => 'User #' . $id . ' restored to active users.'];
+        $redirectView = 'active';
+
+    } elseif (isset($_POST['delete_id'])) {
+        $id = (int) $_POST['delete_id'];
+        /* Extra safety: permanent delete only allowed once a user is
+           already archived, so this can never be a one-click accident
+           from the active list. */
+        $stmt = $conn->prepare("DELETE FROM users WHERE id=? AND is_admin=0 AND is_archived=1");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $_SESSION['msg'] = $stmt->affected_rows > 0
+            ? ['type' => 'success', 'text' => 'User #' . $id . ' permanently deleted.']
+            : ['type' => 'error',   'text' => 'That user must be archived before it can be permanently deleted.'];
+    }
 
     /* Rotate token */
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
-    $_SESSION['msg'] = ['type' => 'success', 'text' => 'User #' . $id . ' deleted.'];
 
-    header("Location: admin_users.php");
+    header("Location: admin_users.php?view=" . $redirectView);
     exit();
 }
 
-/* ── Fetch non-admin users ────────────────────────────────────────────── */
-$users = $conn->query("
+/* ── Which list are we looking at? ────────────────────────────────────── */
+$view         = (($_GET['view'] ?? 'active') === 'archived') ? 'archived' : 'active';
+$archivedFlag = $view === 'archived' ? 1 : 0;
+
+$activeCount   = (int) ($conn->query("SELECT COUNT(*) c FROM users WHERE is_admin=0 AND is_archived=0")->fetch_assoc()['c'] ?? 0);
+$archivedCount = (int) ($conn->query("SELECT COUNT(*) c FROM users WHERE is_admin=0 AND is_archived=1")->fetch_assoc()['c'] ?? 0);
+
+/* ── Fetch non-admin users for the current view ───────────────────────── */
+$stmt = $conn->prepare("
     SELECT u.*,
            COUNT(b.id)  AS total_bookings,
            MAX(b.created_at) AS last_booking
     FROM   users u
     LEFT JOIN bookings b ON b.user_id = u.id
-    WHERE  u.is_admin = 0
+    WHERE  u.is_admin = 0 AND u.is_archived = ?
     GROUP  BY u.id
     ORDER  BY u.id DESC
 ");
+$stmt->bind_param("i", $archivedFlag);
+$stmt->execute();
+$users = $stmt->get_result();
 
 /* ── Sidebar notification badges ($pending_bookings, $unread_messages,
    $new_contact_count) ─────────────────────────────────────────────────── */
@@ -71,6 +119,39 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
     <link rel="stylesheet" href="admin_dashboardv4.css">
     <link rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        .um-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .um-tab {
+            padding: 8px 18px; border-radius: 30px;
+            background: #ffffff; border: 1px solid #e4e4e7;
+            color: #6b6b73; cursor: pointer; font-size: .85rem; font-weight: 600;
+            text-decoration: none; display: inline-flex; align-items: center; gap: 7px;
+            transition: .15s;
+        }
+        .um-tab:hover { background: #fafafa; border-color: #cfcfd4; }
+        .um-tab.active { background: #1a1a1a; border-color: #1a1a1a; color: #ffffff; }
+
+        .um-archived-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: .74rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: .02em; color: #b45309; background: #fef3e2;
+            border: 1px solid #f5dcac; border-radius: 999px;
+            padding: 3px 10px; margin-bottom: 2px;
+        }
+        .um-archived-note { font-size: .78rem; color: #6b6b73; margin-top: 2px; }
+
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .actions form { flex: 1; display: flex; }
+        .actions .btn { width: 100%; }
+        .btn.archive {
+            background: #fef3e2; color: #b45309; border: 1px solid #f5dcac;
+        }
+        .btn.archive:hover { background: #fce9cc; }
+        .btn.restore {
+            background: #e9f8f0; color: #0f9d5c; border: 1px solid #bfe9d3;
+        }
+        .btn.restore:hover { background: #dcf3e6; }
+    </style>
 </head>
 <body>
 
@@ -161,11 +242,21 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
             </div>
         <?php endif; ?>
 
+        <!-- Active / Archived tabs -->
+        <div class="um-tabs">
+            <a href="admin_users.php?view=active" class="um-tab <?= $view === 'active' ? 'active' : '' ?>">
+                <i class="fas fa-user-check" aria-hidden="true"></i> Active (<?= $activeCount ?>)
+            </a>
+            <a href="admin_users.php?view=archived" class="um-tab <?= $view === 'archived' ? 'active' : '' ?>">
+                <i class="fas fa-box-archive" aria-hidden="true"></i> Archived (<?= $archivedCount ?>)
+            </a>
+        </div>
+
         <!-- ── User cards ──────────────────────────────────────────────── -->
         <?php if ($users && $users->num_rows > 0): ?>
 
             <div class="bookings-summary">
-                <span><?= $users->num_rows ?> registered user<?= $users->num_rows !== 1 ? 's' : '' ?></span>
+                <span><?= $users->num_rows ?> <?= $view === 'archived' ? 'archived' : 'registered' ?> user<?= $users->num_rows !== 1 ? 's' : '' ?></span>
             </div>
 
             <div class="booking-grid">
@@ -189,6 +280,17 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
                     </div>
 
                     <hr class="card-divider">
+
+                    <?php if ($view === 'archived'): ?>
+                        <span class="um-archived-badge">
+                            <i class="fas fa-box-archive" aria-hidden="true"></i> Archived
+                        </span>
+                        <?php if (!empty($user['archived_at'])): ?>
+                            <div class="um-archived-note">
+                                Archived <?= htmlspecialchars(date('M j, Y', strtotime($user['archived_at'])), ENT_QUOTES, 'UTF-8') ?>
+                            </div>
+                        <?php endif; ?>
+                    <?php endif; ?>
 
                     <!-- User info -->
                     <div class="booking-info">
@@ -229,17 +331,42 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
                     </div>
 
                     <!-- Actions -->
-                    <div class="actions">
-                        <form method="POST"
-                              onsubmit="return confirm('Permanently delete <?= htmlspecialchars(addslashes($user['full_name']), ENT_QUOTES, 'UTF-8') ?>?\n\nAll their data will be removed. This cannot be undone.')">
-                            <input type="hidden" name="csrf_token"  value="<?= $csrf ?>">
-                            <input type="hidden" name="delete_id"   value="<?= $uid ?>">
-                            <button type="submit" class="btn reject">
-                                <i class="fas fa-trash-can" aria-hidden="true"></i>
-                                Delete User
-                            </button>
-                        </form>
-                    </div>
+                    <?php if ($view === 'active'): ?>
+                        <div class="actions">
+                            <form method="POST"
+                                  onsubmit="return confirm('Archive <?= htmlspecialchars(addslashes($user['full_name']), ENT_QUOTES, 'UTF-8') ?>?\n\nThey\'ll be moved out of the active list. Their data is kept and you can restore them anytime.')">
+                                <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                                <input type="hidden" name="archive_id" value="<?= $uid ?>">
+                                <input type="hidden" name="view" value="active">
+                                <button type="submit" class="btn archive">
+                                    <i class="fas fa-box-archive" aria-hidden="true"></i>
+                                    Archive User
+                                </button>
+                            </form>
+                        </div>
+                    <?php else: ?>
+                        <div class="actions">
+                            <form method="POST">
+                                <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                                <input type="hidden" name="restore_id" value="<?= $uid ?>">
+                                <input type="hidden" name="view" value="archived">
+                                <button type="submit" class="btn restore">
+                                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                                    Restore
+                                </button>
+                            </form>
+                            <form method="POST"
+                                  onsubmit="return confirm('Permanently delete <?= htmlspecialchars(addslashes($user['full_name']), ENT_QUOTES, 'UTF-8') ?>?\n\nAll their data will be removed. This cannot be undone.')">
+                                <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                                <input type="hidden" name="delete_id" value="<?= $uid ?>">
+                                <input type="hidden" name="view" value="archived">
+                                <button type="submit" class="btn reject">
+                                    <i class="fas fa-trash-can" aria-hidden="true"></i>
+                                    Delete Permanently
+                                </button>
+                            </form>
+                        </div>
+                    <?php endif; ?>
 
                 </article>
 
@@ -250,7 +377,7 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
         <?php else: ?>
             <div class="empty">
                 <i class="fas fa-users-slash" style="font-size:2.5rem;margin-bottom:14px;opacity:.3"></i>
-                <p>No registered users found.</p>
+                <p><?= $view === 'archived' ? 'No archived users.' : 'No registered users found.' ?></p>
             </div>
         <?php endif; ?>
 

@@ -31,41 +31,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id     = (int) ($_POST['id'] ?? 0);
     $action = $_POST['action'] ?? '';
 
-    /* Whitelist actions — "confirm" added since it was missing from the original switch */
-    $allowed = ['approve', 'reject', 'confirm', 'finish'];
+    /* Whitelist actions — "confirm" added since it was missing from the original switch,
+       "cancel" added for cancelling approved / confirmed bookings */
+    $allowed = ['approve', 'reject', 'confirm', 'finish', 'cancel'];
     if ($id <= 0 || !in_array($action, $allowed, true)) {
         $_SESSION['msg'] = ['type' => 'error', 'text' => 'Invalid action.'];
         header("Location: admin_bookings.php");
         exit();
     }
 
+    /* Cancel only works on Approved / Confirmed bookings. The down payment
+       is NON-REFUNDABLE: payment_status is left untouched, so a verified
+       down payment stays recorded in the Sales Report. */
     $map = [
         'approve' => "UPDATE bookings SET status='Approved', approved_at=NOW() WHERE id=?",
         'reject'  => "UPDATE bookings SET status='Rejected'                          WHERE id=?",
         'confirm' => "UPDATE bookings SET status='Confirmed'                         WHERE id=?",
         'finish'  => "UPDATE bookings SET status='Completed'                         WHERE id=?",
+        'cancel'  => "UPDATE bookings SET status='Cancelled' WHERE id=? AND status IN ('Approved','Confirmed')",
+    ];
+
+    $labels = [
+        'approve' => 'Approved',
+        'reject'  => 'Rejected',
+        'confirm' => 'Confirmed',
+        'finish'  => 'Completed',
+        'cancel'  => 'Cancelled',
     ];
 
     $stmt = $conn->prepare($map[$action]);
     $stmt->bind_param("i", $id);
     $stmt->execute();
 
-    /* Rotate token after successful action */
+    /* Rotate token after every action */
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
-    $_SESSION['msg'] = ['type' => 'success',
-        'text' => 'Booking #' . $id . ' updated to ' . ucfirst($action) . 'd.'];
+
+    if ($action === 'cancel' && $stmt->affected_rows === 0) {
+        $_SESSION['msg'] = ['type' => 'error',
+            'text' => 'Booking #' . $id . ' could not be cancelled. Only Approved or Confirmed bookings can be cancelled.'];
+    } else {
+        $_SESSION['msg'] = ['type' => 'success',
+            'text' => 'Booking #' . $id . ' updated to ' . $labels[$action] . '.'];
+    }
 
     header("Location: admin_bookings.php");
     exit();
 }
 
-/* ── Fetch all bookings ───────────────────────────────────────────────── */
-$bookings = $conn->query("
+/* ── Fetch all bookings ───────────────────────────────────────────────────
+   Ordered so the ones that actually need admin attention (Pending, then
+   Approved awaiting payment/confirmation) surface first, rather than
+   purely by recency — mirrors the same sort priority used on the
+   Payments page. ─────────────────────────────────────────────────────── */
+$bookingsResult = $conn->query("
     SELECT b.*, u.full_name, u.email
     FROM   bookings b
     JOIN   users    u ON b.user_id = u.id
-    ORDER  BY b.created_at DESC
+    ORDER  BY
+        CASE b.status
+            WHEN 'Pending'   THEN 1
+            WHEN 'Approved'  THEN 2
+            WHEN 'Confirmed' THEN 3
+            WHEN 'Completed' THEN 4
+            WHEN 'Rejected'  THEN 5
+            WHEN 'Cancelled' THEN 6
+            ELSE 7
+        END,
+        b.created_at DESC
 ");
+
+// Pulled into a plain array (rather than left as a mysqli result) because
+// this page now needs to walk the booking set twice — once to build the
+// left-hand list, once to build the right-hand detail panels.
+$bookings = [];
+while ($row = $bookingsResult->fetch_assoc()) {
+    $bookings[] = $row;
+}
+
+// The query already puts the most actionable status first, so the first
+// row is what opens by default.
+$initial_id = !empty($bookings) ? (int) $bookings[0]['id'] : null;
 
 /* ── Sidebar notification badges ($pending_bookings, $unread_messages,
    $new_contact_count) ─────────────────────────────────────────────────── */
@@ -80,6 +125,15 @@ function csrf_fields(int $id, string $action): string {
          . '<input type="hidden" name="id"         value="' . $id    . '">'
          . '<input type="hidden" name="action"     value="' . $action . '">';
 }
+
+$initials = function (string $name): string {
+    $name = trim($name);
+    if ($name === '') return '?';
+    $parts = preg_split('/\s+/', $name);
+    $first = mb_substr($parts[0], 0, 1);
+    $last  = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
+    return mb_strtoupper($first . $last);
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -91,6 +145,165 @@ function csrf_fields(int $id, string $action): string {
     <link rel="stylesheet" href="admin_dashboardv4.css">
     <link rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bk-accent:      #1a1a1a;
+            --bk-border:      #e4e4e7;
+            --bk-border-soft: #ececef;
+            --bk-muted:       #6b6b73;
+            --bk-bg-subtle:   #fafafa;
+            --bk-success:     #0f9d5c;
+            --bk-success-bg:  #e9f8f0;
+            --bk-warning:     #b45309;
+            --bk-warning-bg:  #fef3e2;
+            --bk-danger:      #d63847;
+            --bk-danger-bg:   #fdecee;
+            --bk-info:        #2563eb;
+            --bk-info-bg:     #edf3ff;
+        }
+
+        .topbar-right { display: flex; align-items: center; gap: 14px; }
+
+        /* ── Two-pane layout: a fast-scanning list on the left, full
+           booking detail on the right. Only one booking's detail is
+           visible at a time, so nothing needs scrolling past. ─────────── */
+        .bk-layout {
+            display: flex;
+            gap: 20px;
+            align-items: stretch;
+            height: calc(100vh - 150px);
+            min-height: 480px;
+        }
+
+        .bk-list-pane {
+              width: 340px;
+ 
+    display: flex;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+        }
+        .bk-list-header { padding: 16px 16px 12px; border-bottom: 1px solid var(--bk-border-soft); flex-shrink: 0; }
+        .bk-list-title { font-weight: 700; font-size: 1rem; margin-bottom: 12px; }
+        .bk-list-count { font-weight: 500; color: var(--bk-muted); }
+
+        .bk-search { position: relative; display: flex; align-items: center; margin-bottom: 10px; }
+        .bk-search i { position: absolute; left: 11px; color: var(--bk-muted); font-size: .8rem; }
+        .bk-search input {
+            width: 100%; padding: 8px 10px 8px 30px;
+            border: 1px solid var(--bk-border); border-radius: 8px;
+            font-size: .85rem; font-family: inherit;
+        }
+        .bk-search input:focus { outline: none; border-color: var(--bk-accent); }
+
+        .bk-filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+        .bk-tab-btn {
+            padding: 6px 12px; border-radius: 20px;
+            background: #ffffff; border: 1px solid var(--bk-border);
+            color: var(--bk-muted); cursor: pointer; font-size: .76rem;
+            font-weight: 600; font-family: inherit; transition: .15s;
+            white-space: nowrap;
+        }
+        .bk-tab-btn.active { background: var(--bk-accent); border-color: var(--bk-accent); color: #fff; }
+        .bk-tab-btn:hover:not(.active) { background: var(--bk-bg-subtle); border-color: #cfcfd4; }
+
+        .bk-list { overflow-y: auto; flex: 1; }
+        .bk-row {
+            width: 100%;
+            display: flex;
+            align-items: flex-start;
+            gap: 11px;
+            padding: 13px 16px;
+            border: none;
+            border-bottom: 1px solid var(--bk-border-soft);
+            background: #ffffff;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
+            position: relative;
+            transition: background .12s ease;
+        }
+        .bk-row:hover { background: var(--bk-bg-subtle); }
+        .bk-row.active { background: #f1f5ff; }
+        .bk-row.active::before {
+            content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+            background: var(--bk-accent);
+        }
+        .bk-row-avatar {
+            width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+            background: var(--bk-bg-subtle); border: 1px solid var(--bk-border);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: .74rem; color: var(--bk-accent);
+        }
+        .bk-row-info { min-width: 0; flex: 1; }
+        .bk-row-line1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+        .bk-row-name { font-weight: 700; font-size: .87rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bk-row-num { font-size: .72rem; color: var(--bk-muted); flex-shrink: 0; }
+        .bk-row-service {
+            font-size: .8rem; color: #333338; margin-top: 2px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .bk-row-date { font-size: .76rem; color: var(--bk-muted); margin-top: 1px; }
+        .bk-row-badges { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+        .bk-row-badge {
+            font-size: .64rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: .02em; padding: 2px 8px; border-radius: 999px;
+        }
+        .bk-row-badge.pending    { background: var(--bk-info-bg);    color: var(--bk-info); }
+        .bk-row-badge.approved   { background: var(--bk-warning-bg); color: var(--bk-warning); }
+        .bk-row-badge.confirmed  { background: #ece8ff; color: #5b3fd6; }
+        .bk-row-badge.completed  { background: var(--bk-success-bg); color: var(--bk-success); }
+        .bk-row-badge.rejected   { background: var(--bk-danger-bg);  color: var(--bk-danger); }
+        .bk-row-badge.cancelled  { background: #f1f1f3;              color: var(--bk-muted); }
+        .bk-row-badge.pay {
+            background: #f1f1f3; color: var(--bk-muted);
+        }
+        .bk-row-badge.pay.paid { background: var(--bk-success-bg); color: var(--bk-success); }
+        .bk-row-badge.pay.pending-verification { background: var(--bk-warning-bg); color: var(--bk-warning); }
+        .bk-list-empty { text-align: center; padding: 40px 16px; color: var(--bk-muted); font-size: .85rem; }
+
+        /* Cancelled status pill in the detail card */
+        .status.cancelled { background: #f1f1f3; color: var(--bk-muted); }
+
+        /* ── Detail pane ──────────────────────────────────────────────── */
+        .bk-detail { flex: 1; min-width: 0; overflow-y: auto; }
+        .bk-detail-panel { display: none; }
+        .bk-detail-panel.active { display: block; }
+        .bk-back-btn {
+            display: none;
+            align-items: center; gap: 7px;
+            background: none; border: none; cursor: pointer;
+            font-size: .85rem; font-weight: 600; color: var(--bk-accent);
+            padding: 4px 0 14px; font-family: inherit;
+        }
+
+        .booking-card.glass {
+            background: #ffffff;
+            border: 1px solid var(--bk-border);
+            border-radius: 14px;
+            padding: 22px;
+            box-shadow: 0 1px 2px rgba(16,16,20,0.04);
+        }
+
+        .empty { text-align: center; padding: 70px 20px; color: var(--bk-muted); }
+        .empty i { display: block; margin-bottom: 14px; opacity: .3; }
+
+        /* ── Narrow screens: stack list/detail, one visible at a time ────── */
+        @media (max-width: 960px) {
+            .bk-layout { height: auto; min-height: 0; flex-direction: column; }
+            .bk-list-pane { width: 100%; }
+            .bk-list { max-height: 60vh; }
+            .bk-detail { display: none; }
+            .bk-back-btn { display: inline-flex; }
+            .bk-layout.bk-mobile-detail-open .bk-list-pane { display: none; }
+            .bk-layout.bk-mobile-detail-open .bk-detail { display: block; }
+        }
+    </style>
 </head>
 <body>
 
@@ -165,7 +378,7 @@ function csrf_fields(int $id, string $action): string {
                     <h1 class="topbar-title">Bookings</h1>
                 </div>
             </div>
-            <div class="topbar-right" style="display:flex; align-items:center; gap:14px;">
+            <div class="topbar-right">
                 <a href="print_bookings.php" target="_blank" rel="noopener"
                    class="btn"
                    style="background: #ffffff;color: #000000;text-decoration:none;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:8px;">
@@ -191,251 +404,348 @@ function csrf_fields(int $id, string $action): string {
             </div>
         <?php endif; ?>
 
-        <!-- ── Booking cards ───────────────────────────────────────────── -->
-        <?php if ($bookings->num_rows > 0): ?>
-
-            <!-- Summary strip -->
-            <div class="bookings-summary">
-                <span><?= $bookings->num_rows ?> booking<?= $bookings->num_rows !== 1 ? 's' : '' ?> total</span>
-            </div>
-
-            <div class="booking-grid">
-
-            <?php while ($row = $bookings->fetch_assoc()):
-                $id     = (int) $row['id'];
-                $status = strtolower($row['status']);
-                $pstatus= strtolower($row['payment_status'] ?? '');
-            ?>
-
-                <article class="booking-card glass" aria-label="Booking #<?= $id ?>">
-
-                    <!-- Card header -->
-                    <div class="booking-header">
-                        <div class="booking-id">
-                            <span class="booking-id-label">Booking</span>
-                            <span class="booking-id-num">#<?= $id ?></span>
-                        </div>
-                        <span class="status <?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>">
-                            <?= htmlspecialchars($row['status'], ENT_QUOTES, 'UTF-8') ?>
-                        </span>
-                    </div>
-
-                    <!-- Divider -->
-                    <hr class="card-divider">
-
-                    <!-- Client info -->
-                    <div class="booking-info">
-
-                        <div class="info-row">
-                            <i class="fas fa-user" aria-hidden="true"></i>
-                            <span><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
-                        </div>
-
-                        <div class="info-row">
-                            <i class="fas fa-envelope" aria-hidden="true"></i>
-                            <span><?= htmlspecialchars($row['email'], ENT_QUOTES, 'UTF-8') ?></span>
-                        </div>
-
-                        <?php if (!empty($row['phone_number'])): ?>
-                        <div class="info-row">
-                            <i class="fas fa-phone" aria-hidden="true"></i>
-                            <span>
-                                <a href="tel:<?= htmlspecialchars($row['phone_number'], ENT_QUOTES, 'UTF-8') ?>"
-                                   style="color: #000000;text-decoration:none;">
-                                    <?= htmlspecialchars($row['phone_number'], ENT_QUOTES, 'UTF-8') ?>
-                                </a>
-                            </span>
-                        </div>
-                        <?php endif; ?>
-
-                        <div class="info-row">
-                            <i class="fas fa-briefcase" aria-hidden="true"></i>
-                            <span><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></span>
-                        </div>
-
-                        <div class="info-row">
-                            <i class="fas fa-calendar-day" aria-hidden="true"></i>
-                            <span>
-                                <?= htmlspecialchars(
-                                    date('F j, Y', strtotime($row['event_date'])),
-                                    ENT_QUOTES, 'UTF-8'
-                                ) ?>
-                                <?php if (!empty($row['event_time'])): ?>
-                                    · <?= htmlspecialchars($row['event_time'], ENT_QUOTES, 'UTF-8') ?>
-                                <?php endif; ?>
-                            </span>
-                        </div>
-
-                        <?php if (($row['category'] ?? 'event') === 'studio'): ?>
-                            <?php
-                            $studio_bits = array_filter([
-                                !empty($row['shoot_type'])         ? 'Shoot: ' . $row['shoot_type']                 : null,
-                                !empty($row['celebrant_name'])     ? 'Celebrant: ' . $row['celebrant_name']
-                                    . (!empty($row['celebrant_nickname']) ? ' (' . $row['celebrant_nickname'] . ')' : '') : null,
-                                !empty($row['family_count'])       ? 'Family: ' . (int) $row['family_count'] . ' pax' : null,
-                                !empty($row['celebrant_birthday']) ? 'Birthday: ' . date('M j, Y', strtotime($row['celebrant_birthday'])) : null,
-                                !empty($row['theme'])              ? 'Theme: ' . $row['theme']                       : null,
-                            ]);
-                            ?>
-                            <?php foreach ($studio_bits as $bit): ?>
-                                <div class="info-row">
-                                    <i class="fas fa-camera-retro" aria-hidden="true"></i>
-                                    <span><?= htmlspecialchars($bit, ENT_QUOTES, 'UTF-8') ?></span>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <?php
-                            $event_bits = array_filter([
-                                !empty($row['event_type'])        ? 'Event: ' . $row['event_type']              : null,
-                                !empty($row['church'])            ? 'Church: ' . $row['church']                 : null,
-                                !empty($row['reception'])         ? 'Reception: ' . $row['reception']           : null,
-                                !empty($row['prenup_info'])       ? 'Prenup: ' . $row['prenup_info']            : null,
-                                !empty($row['coordination_name']) ? 'Coordinator: ' . $row['coordination_name'] : null,
-                                !empty($row['client_address'])    ? 'Address: ' . $row['client_address']        : null,
-                            ]);
-                            ?>
-                            <?php foreach ($event_bits as $bit): ?>
-                                <div class="info-row">
-                                    <i class="fas fa-champagne-glasses" aria-hidden="true"></i>
-                                    <span><?= htmlspecialchars($bit, ENT_QUOTES, 'UTF-8') ?></span>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-
-                    </div>
-
-                    <!-- Pricing strip -->
-                    <div class="pricing-strip">
-                        <div class="price-item">
-                            <span class="price-label">Package</span>
-                            <strong class="price-value">
-                                ₱<?= number_format($row['package_price'], 2) ?>
-                            </strong>
-                        </div>
-                        <div class="price-divider"></div>
-                        <div class="price-item">
-                            <span class="price-label">Down payment</span>
-                            <strong class="price-value price-value--gold">
-                                ₱<?= number_format($row['down_payment'], 2) ?>
-                            </strong>
-                        </div>
-                        <div class="price-divider"></div>
-                        <div class="price-item">
-                            <span class="price-label">Payment</span>
-                            <strong class="price-value payment-status <?= htmlspecialchars(str_replace(' ', '-', $pstatus), ENT_QUOTES, 'UTF-8') ?>">
-                                <?= htmlspecialchars($row['payment_status'] ?? 'Unpaid', ENT_QUOTES, 'UTF-8') ?>
-                            </strong>
-                        </div>
-                    </div>
-
-                    <!-- Footer meta -->
-                    <p class="booking-meta">
-                        <i class="fas fa-clock" aria-hidden="true"></i>
-                        Booked <?= htmlspecialchars(
-                            date('M j, Y · g:i A', strtotime($row['created_at'])),
-                            ENT_QUOTES, 'UTF-8'
-                        ) ?>
-                    </p>
-
-                    <!-- ── Actions ─────────────────────────────────────── -->
-                    <div class="actions">
-
-                        <a class="btn"
-                           href="print_bookings.php?id=<?= $id ?>"
-                           target="_blank" rel="noopener"
-                           style="background: #ffffff;color: #000000;">
-                            <i class="fas fa-print" aria-hidden="true"></i> Print
-                        </a>
-
-                        <a class="btn message"
-                           href="admin_message.php?user_id=<?= (int)$row['user_id'] ?>&booking_id=<?= $id ?>">
-                            <i class="fas fa-message" aria-hidden="true"></i>
-                            Chat
-                        </a>
-
-                        <?php if ($row['status'] === 'Pending'): ?>
-
-                            <form method="POST">
-                                <?= csrf_fields($id, 'approve') ?>
-                                <button type="submit" class="btn approve">
-                                    <i class="fas fa-check" aria-hidden="true"></i> Approve
-                                </button>
-                            </form>
-
-                            <form method="POST"
-                                  onsubmit="return confirm('Reject booking #<?= $id ?>?')">
-                                <?= csrf_fields($id, 'reject') ?>
-                                <button type="submit" class="btn reject">
-                                    <i class="fas fa-times" aria-hidden="true"></i> Reject
-                                </button>
-                            </form>
-
-                        <?php elseif ($row['status'] === 'Approved'): ?>
-
-                            <?php if ($pstatus === 'unpaid'): ?>
-
-                                <span class="waiting-payment">
-                                    <i class="fas fa-hourglass-half" aria-hidden="true"></i>
-                                    Waiting for customer payment…
-                                </span>
-
-                            <?php elseif ($pstatus === 'pending verification'): ?>
-
-                                <a class="btn verify"
-                                   href="admin_payments.php?id=<?= $id ?>">
-                                    <i class="fas fa-magnifying-glass-dollar" aria-hidden="true"></i>
-                                    Verify Payment
-                                </a>
-
-                            <?php elseif ($pstatus === 'paid'): ?>
-
-                                <form method="POST">
-                                    <?= csrf_fields($id, 'confirm') ?>
-                                    <button type="submit" class="btn approve">
-                                        <i class="fas fa-circle-check" aria-hidden="true"></i>
-                                        Confirm Booking
-                                    </button>
-                                </form>
-
-                            <?php endif; ?>
-
-                        <?php elseif ($row['status'] === 'Confirmed'): ?>
-
-                            <form method="POST">
-                                <?= csrf_fields($id, 'finish') ?>
-                                <button type="submit" class="btn finish">
-                                    <i class="fas fa-flag-checkered" aria-hidden="true"></i>
-                                    Finish Event
-                                </button>
-                            </form>
-
-                        <?php elseif ($row['status'] === 'Completed'): ?>
-
-                            <span class="status completed" style="padding:9px 16px;">
-                                <i class="fas fa-circle-check"></i> Event Complete
-                            </span>
-
-                        <?php elseif ($row['status'] === 'Rejected'): ?>
-
-                            <span class="status rejected" style="padding:9px 16px;">
-                                <i class="fas fa-circle-xmark"></i> Rejected
-                            </span>
-
-                        <?php endif; ?>
-
-                    </div><!-- /.actions -->
-
-                </article>
-
-            <?php endwhile; ?>
-
-            </div><!-- /.booking-grid -->
-
-        <?php else: ?>
+        <?php if (empty($bookings)): ?>
             <div class="empty">
-                <i class="fas fa-calendar-xmark" style="font-size:2.5rem;margin-bottom:14px;opacity:.3"></i>
+                <i class="fas fa-calendar-xmark" style="font-size:2.5rem"></i>
                 <p>No bookings found.</p>
             </div>
+        <?php else: ?>
+            <div class="bk-layout" id="bkLayout">
+
+                <!-- ── Left: scannable list of bookings ────────────────── -->
+                <aside class="bk-list-pane">
+                    <div class="bk-list-header">
+                        <div class="bk-list-title">Bookings <span class="bk-list-count">(<?= count($bookings) ?>)</span></div>
+                        <div class="bk-search">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="text" id="bkSearch" placeholder="Search name, email, or service…" autocomplete="off">
+                        </div>
+                        <div class="bk-filter-tabs">
+                            <button class="bk-tab-btn active" data-status="all" onclick="bkFilter('all', this)">All</button>
+                            <button class="bk-tab-btn" data-status="pending" onclick="bkFilter('pending', this)">Pending</button>
+                            <button class="bk-tab-btn" data-status="approved" onclick="bkFilter('approved', this)">Approved</button>
+                            <button class="bk-tab-btn" data-status="confirmed" onclick="bkFilter('confirmed', this)">Confirmed</button>
+                            <button class="bk-tab-btn" data-status="completed" onclick="bkFilter('completed', this)">Completed</button>
+                            <button class="bk-tab-btn" data-status="rejected" onclick="bkFilter('rejected', this)">Rejected</button>
+                            <button class="bk-tab-btn" data-status="cancelled" onclick="bkFilter('cancelled', this)">Cancelled</button>
+                        </div>
+                    </div>
+                    <div class="bk-list" id="bkList">
+                        <?php foreach ($bookings as $row):
+                            $rid      = (int) $row['id'];
+                            $status   = strtolower($row['status']);
+                            $pstatus  = strtolower($row['payment_status'] ?? '');
+                            $pclass   = str_replace(' ', '-', $pstatus);
+                            $searchBlob = mb_strtolower(
+                                $row['full_name'] . ' ' . $row['email'] . ' ' . $row['service_name']
+                            );
+                        ?>
+                            <button
+                                type="button"
+                                class="bk-row<?= ($rid === $initial_id) ? ' active' : '' ?>"
+                                data-id="<?= $rid ?>"
+                                data-status="<?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>"
+                                data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
+                                onclick="bkSelectBooking(<?= $rid ?>)"
+                            >
+                                <div class="bk-row-avatar"><?= htmlspecialchars($initials($row['full_name']), ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="bk-row-info">
+                                    <div class="bk-row-line1">
+                                        <span class="bk-row-name"><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                        <span class="bk-row-num">#<?= $rid ?></span>
+                                    </div>
+                                    <div class="bk-row-service"><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div class="bk-row-date">
+                                        <i class="fas fa-calendar-day" aria-hidden="true"></i>
+                                        <?= htmlspecialchars(date('M j, Y', strtotime($row['event_date'])), ENT_QUOTES, 'UTF-8') ?>
+                                    </div>
+                                    <div class="bk-row-badges">
+                                        <span class="bk-row-badge <?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>">
+                                            <?= htmlspecialchars($row['status'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                        <?php if (in_array($status, ['approved', 'cancelled'], true) && $pstatus !== ''): ?>
+                                            <span class="bk-row-badge pay <?= htmlspecialchars($pclass, ENT_QUOTES, 'UTF-8') ?>">
+                                                <?= htmlspecialchars($row['payment_status'], ENT_QUOTES, 'UTF-8') ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </button>
+                        <?php endforeach; ?>
+                        <div class="bk-list-empty" id="bkListEmpty" style="display:none;">No bookings match your filters.</div>
+                    </div>
+                </aside>
+
+                <!-- ── Right: full detail for the selected booking ─────── -->
+                <section class="bk-detail" id="bkDetail">
+                    <?php foreach ($bookings as $row):
+                        $id      = (int) $row['id'];
+                        $status  = strtolower($row['status']);
+                        $pstatus = strtolower($row['payment_status'] ?? '');
+
+                        // Confirmation text for the Cancel button — warns the admin
+                        // when a verified down payment is involved (non-refundable).
+                        $cancel_msg = ($pstatus === 'paid')
+                            ? 'Cancel booking #' . $id . '? The down payment is NON-REFUNDABLE and will stay recorded in the Sales Report.'
+                            : 'Cancel booking #' . $id . '?';
+                    ?>
+                        <div class="bk-detail-panel<?= ($id === $initial_id) ? ' active' : '' ?>" id="bk-detail-<?= $id ?>">
+                            <button type="button" class="bk-back-btn" onclick="bkBackToList()">
+                                <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to bookings
+                            </button>
+
+                            <article class="booking-card glass" aria-label="Booking #<?= $id ?>">
+
+                                <!-- Card header -->
+                                <div class="booking-header">
+                                    <div class="booking-id">
+                                        <span class="booking-id-label">Booking</span>
+                                        <span class="booking-id-num">#<?= $id ?></span>
+                                    </div>
+                                    <span class="status <?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>">
+                                        <?= htmlspecialchars($row['status'], ENT_QUOTES, 'UTF-8') ?>
+                                    </span>
+                                </div>
+
+                                <hr class="card-divider">
+
+                                <!-- Client info -->
+                                <div class="booking-info">
+
+                                    <div class="info-row">
+                                        <i class="fas fa-user" aria-hidden="true"></i>
+                                        <span><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+
+                                    <div class="info-row">
+                                        <i class="fas fa-envelope" aria-hidden="true"></i>
+                                        <span><?= htmlspecialchars($row['email'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+
+                                    <?php if (!empty($row['phone_number'])): ?>
+                                    <div class="info-row">
+                                        <i class="fas fa-phone" aria-hidden="true"></i>
+                                        <span>
+                                            <a href="tel:<?= htmlspecialchars($row['phone_number'], ENT_QUOTES, 'UTF-8') ?>"
+                                               style="color: #000000;text-decoration:none;">
+                                                <?= htmlspecialchars($row['phone_number'], ENT_QUOTES, 'UTF-8') ?>
+                                            </a>
+                                        </span>
+                                    </div>
+                                    <?php endif; ?>
+
+                                    <div class="info-row">
+                                        <i class="fas fa-briefcase" aria-hidden="true"></i>
+                                        <span><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+
+                                    <div class="info-row">
+                                        <i class="fas fa-calendar-day" aria-hidden="true"></i>
+                                        <span>
+                                            <?= htmlspecialchars(
+                                                date('F j, Y', strtotime($row['event_date'])),
+                                                ENT_QUOTES, 'UTF-8'
+                                            ) ?>
+                                            <?php if (!empty($row['event_time'])): ?>
+                                                · <?= htmlspecialchars($row['event_time'], ENT_QUOTES, 'UTF-8') ?>
+                                            <?php endif; ?>
+                                        </span>
+                                    </div>
+
+                                    <?php if (($row['category'] ?? 'event') === 'studio'): ?>
+                                        <?php
+                                        $studio_bits = array_filter([
+                                            !empty($row['shoot_type'])         ? 'Shoot: ' . $row['shoot_type']                 : null,
+                                            !empty($row['celebrant_name'])     ? 'Celebrant: ' . $row['celebrant_name']
+                                                . (!empty($row['celebrant_nickname']) ? ' (' . $row['celebrant_nickname'] . ')' : '') : null,
+                                            !empty($row['family_count'])       ? 'Family: ' . (int) $row['family_count'] . ' pax' : null,
+                                            !empty($row['celebrant_birthday']) ? 'Birthday: ' . date('M j, Y', strtotime($row['celebrant_birthday'])) : null,
+                                            !empty($row['theme'])              ? 'Theme: ' . $row['theme']                       : null,
+                                        ]);
+                                        ?>
+                                        <?php foreach ($studio_bits as $bit): ?>
+                                            <div class="info-row">
+                                                <i class="fas fa-camera-retro" aria-hidden="true"></i>
+                                                <span><?= htmlspecialchars($bit, ENT_QUOTES, 'UTF-8') ?></span>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <?php
+                                        $event_bits = array_filter([
+                                            !empty($row['event_type'])        ? 'Event: ' . $row['event_type']              : null,
+                                            !empty($row['church'])            ? 'Church: ' . $row['church']                 : null,
+                                            !empty($row['reception'])         ? 'Reception: ' . $row['reception']           : null,
+                                            !empty($row['prenup_info'])       ? 'Prenup: ' . $row['prenup_info']            : null,
+                                            !empty($row['coordination_name']) ? 'Coordinator: ' . $row['coordination_name'] : null,
+                                            !empty($row['client_address'])    ? 'Address: ' . $row['client_address']        : null,
+                                        ]);
+                                        ?>
+                                        <?php foreach ($event_bits as $bit): ?>
+                                            <div class="info-row">
+                                                <i class="fas fa-champagne-glasses" aria-hidden="true"></i>
+                                                <span><?= htmlspecialchars($bit, ENT_QUOTES, 'UTF-8') ?></span>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+
+                                </div>
+
+                                <!-- Pricing strip -->
+                                <div class="pricing-strip">
+                                    <div class="price-item">
+                                        <span class="price-label">Package</span>
+                                        <strong class="price-value">
+                                            ₱<?= number_format($row['package_price'], 2) ?>
+                                        </strong>
+                                    </div>
+                                    <div class="price-divider"></div>
+                                    <div class="price-item">
+                                        <span class="price-label">Down payment</span>
+                                        <strong class="price-value price-value--gold">
+                                            ₱<?= number_format($row['down_payment'], 2) ?>
+                                        </strong>
+                                    </div>
+                                    <div class="price-divider"></div>
+                                    <div class="price-item">
+                                        <span class="price-label">Payment</span>
+                                        <strong class="price-value payment-status <?= htmlspecialchars(str_replace(' ', '-', $pstatus), ENT_QUOTES, 'UTF-8') ?>">
+                                            <?= htmlspecialchars($row['payment_status'] ?? 'Unpaid', ENT_QUOTES, 'UTF-8') ?>
+                                        </strong>
+                                    </div>
+                                </div>
+
+                                <!-- Footer meta -->
+                                <p class="booking-meta">
+                                    <i class="fas fa-clock" aria-hidden="true"></i>
+                                    Booked <?= htmlspecialchars(
+                                        date('M j, Y · g:i A', strtotime($row['created_at'])),
+                                        ENT_QUOTES, 'UTF-8'
+                                    ) ?>
+                                </p>
+
+                                <!-- ── Actions ─────────────────────────────────────── -->
+                                <div class="actions">
+
+                                    <a class="btn"
+                                       href="print_bookings.php?id=<?= $id ?>"
+                                       target="_blank" rel="noopener"
+                                       style="background: #ffffff;color: #000000;">
+                                        <i class="fas fa-print" aria-hidden="true"></i> Print
+                                    </a>
+
+                                    <a class="btn message"
+                                       href="admin_message.php?user_id=<?= (int)$row['user_id'] ?>&booking_id=<?= $id ?>">
+                                        <i class="fas fa-message" aria-hidden="true"></i>
+                                        Chat
+                                    </a>
+
+                                    <?php if ($row['status'] === 'Pending'): ?>
+
+                                        <form method="POST">
+                                            <?= csrf_fields($id, 'approve') ?>
+                                            <button type="submit" class="btn approve">
+                                                <i class="fas fa-check" aria-hidden="true"></i> Approve
+                                            </button>
+                                        </form>
+
+                                        <form method="POST"
+                                              onsubmit="return confirm('Reject booking #<?= $id ?>?')">
+                                            <?= csrf_fields($id, 'reject') ?>
+                                            <button type="submit" class="btn reject">
+                                                <i class="fas fa-times" aria-hidden="true"></i> Reject
+                                            </button>
+                                        </form>
+
+                                    <?php elseif ($row['status'] === 'Approved'): ?>
+
+                                        <?php if ($pstatus === 'unpaid'): ?>
+
+                                            <span class="waiting-payment">
+                                                <i class="fas fa-hourglass-half" aria-hidden="true"></i>
+                                                Waiting for customer payment…
+                                            </span>
+
+                                        <?php elseif ($pstatus === 'pending verification'): ?>
+
+                                            <a class="btn verify"
+                                               href="admin_payments.php?id=<?= $id ?>">
+                                                <i class="fas fa-magnifying-glass-dollar" aria-hidden="true"></i>
+                                                Verify Payment
+                                            </a>
+
+                                        <?php elseif ($pstatus === 'paid'): ?>
+
+                                            <form method="POST">
+                                                <?= csrf_fields($id, 'confirm') ?>
+                                                <button type="submit" class="btn approve">
+                                                    <i class="fas fa-circle-check" aria-hidden="true"></i>
+                                                    Confirm Booking
+                                                </button>
+                                            </form>
+
+                                        <?php endif; ?>
+
+                                        <form method="POST"
+                                              onsubmit="return confirm(<?= htmlspecialchars(json_encode($cancel_msg), ENT_QUOTES, 'UTF-8') ?>)">
+                                            <?= csrf_fields($id, 'cancel') ?>
+                                            <button type="submit" class="btn reject">
+                                                <i class="fas fa-ban" aria-hidden="true"></i> Cancel Booking
+                                            </button>
+                                        </form>
+
+                                    <?php elseif ($row['status'] === 'Confirmed'): ?>
+
+                                        <form method="POST">
+                                            <?= csrf_fields($id, 'finish') ?>
+                                            <button type="submit" class="btn finish">
+                                                <i class="fas fa-flag-checkered" aria-hidden="true"></i>
+                                                Finish Event
+                                            </button>
+                                        </form>
+
+                                        <form method="POST"
+                                              onsubmit="return confirm(<?= htmlspecialchars(json_encode($cancel_msg), ENT_QUOTES, 'UTF-8') ?>)">
+                                            <?= csrf_fields($id, 'cancel') ?>
+                                            <button type="submit" class="btn reject">
+                                                <i class="fas fa-ban" aria-hidden="true"></i> Cancel Booking
+                                            </button>
+                                        </form>
+
+                                    <?php elseif ($row['status'] === 'Completed'): ?>
+
+                                        <span class="status completed" style="padding:9px 16px;">
+                                            <i class="fas fa-circle-check"></i> Event Complete
+                                        </span>
+
+                                    <?php elseif ($row['status'] === 'Rejected'): ?>
+
+                                        <span class="status rejected" style="padding:9px 16px;">
+                                            <i class="fas fa-circle-xmark"></i> Rejected
+                                        </span>
+
+                                    <?php elseif ($row['status'] === 'Cancelled'): ?>
+
+                                        <span class="status cancelled" style="padding:9px 16px;">
+                                            <i class="fas fa-ban"></i> Cancelled
+                                        </span>
+
+                                        <?php if ($pstatus === 'paid'): ?>
+                                            <span class="waiting-payment">
+                                                <i class="fas fa-circle-info" aria-hidden="true"></i>
+                                                Down payment kept (non-refundable)
+                                            </span>
+                                        <?php endif; ?>
+
+                                    <?php endif; ?>
+
+                                </div><!-- /.actions -->
+
+                            </article>
+                        </div>
+                    <?php endforeach; ?>
+                </section>
+            </div><!-- /.bk-layout -->
+
         <?php endif; ?>
 
     </main>
@@ -450,6 +760,71 @@ toggle?.addEventListener('click', () => {
     const open = sidebar.classList.toggle('open');
     toggle.setAttribute('aria-expanded', open);
 });
+
+/* ── List <-> detail switching ──────────────────────────────────────────
+   Every booking's detail is already rendered in the DOM (so all the
+   PHP-driven forms/CSRF tokens work exactly as before); we just show/hide
+   which one is visible instead of navigating anywhere. */
+function bkSelectBooking(id) {
+    document.querySelectorAll('.bk-detail-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.bk-row').forEach(r => r.classList.remove('active'));
+
+    const panel = document.getElementById('bk-detail-' + id);
+    const row   = document.querySelector('.bk-row[data-id="' + id + '"]');
+    if (panel) panel.classList.add('active');
+    if (row)   row.classList.add('active');
+
+    document.getElementById('bkLayout')?.classList.add('bk-mobile-detail-open');
+    panel?.scrollTo?.(0, 0);
+}
+
+function bkBackToList() {
+    document.getElementById('bkLayout')?.classList.remove('bk-mobile-detail-open');
+}
+
+/* ── Status filter tabs ─────────────────────────────────────────────── */
+let bkCurrentFilter = 'all';
+
+function bkFilter(status, btn) {
+    bkCurrentFilter = status;
+    document.querySelectorAll('.bk-tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    bkApplyFilters();
+}
+
+/* ── Live search across name / email / service ────────────────────────── */
+const bkSearchInput = document.getElementById('bkSearch');
+bkSearchInput?.addEventListener('input', bkApplyFilters);
+
+function bkApplyFilters() {
+    const q = (bkSearchInput?.value || '').trim().toLowerCase();
+    const rows = document.querySelectorAll('.bk-row');
+    let visibleCount = 0;
+    let firstVisibleId = null;
+    let activeStillVisible = false;
+
+    rows.forEach(row => {
+        const statusOk = bkCurrentFilter === 'all' || row.dataset.status === bkCurrentFilter;
+        const searchOk = !q || (row.dataset.search || '').includes(q);
+        const visible  = statusOk && searchOk;
+
+        row.style.display = visible ? '' : 'none';
+        if (visible) {
+            visibleCount++;
+            if (firstVisibleId === null) firstVisibleId = row.dataset.id;
+            if (row.classList.contains('active')) activeStillVisible = true;
+        }
+    });
+
+    const emptyState = document.getElementById('bkListEmpty');
+    if (emptyState) emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
+
+    // If the currently open booking got filtered out, fall back to the
+    // first still-visible one so the detail pane never shows a stale item.
+    if (!activeStillVisible && firstVisibleId !== null) {
+        bkSelectBooking(firstVisibleId);
+    }
+}
 </script>
 
 <script src="realtime-poll.js"></script>
