@@ -350,7 +350,7 @@ $faqs = [
     ],
     [
         'q' => 'How much is the downpayment?',
-        'a' => 'Most packages require a 30% downpayment to secure your date, with the balance due on or before the session. Exact amounts are shown on each package in Services.',
+        'a' => 'Most packages require a 30% downpayment to secure your date, with the balance due on or before the session. Once your booking is approved, the downpayment must be paid within 7 days or the booking is cancelled automatically. Exact amounts are shown on each package in Services.',
     ],
     [
         'q' => 'How do I pay?',

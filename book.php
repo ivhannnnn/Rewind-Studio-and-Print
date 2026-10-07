@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/downpayment_helpers.php';
+
+// Free up dates held by Approved bookings that were never paid within 7 days
+expire_overdue_downpayments($conn);
 
 if (!isset($_SESSION['user']) && empty($_SESSION['guest'])) {
     header("Location: login.php");
@@ -69,10 +73,10 @@ $birthdayRelatedServices = [
 $show_birthday_field = in_array($service_key, $birthdayRelatedServices, true);
 $downPayment  = $price * 0.30;
 
-// Family Shoot packages cover up to 5 pax; every additional person is
+// Every studio service covers up to 5 pax; every additional person is
 // +₱100 (this mirrors the same rate process_booking.php enforces
 // server-side — see there for the authoritative calculation).
-$isFamilyShoot   = (strpos($service_key, 'Family Shoot') === 0);
+$appliesExtraFee = $is_studio && $service_key !== 'Studio Rental'; // Studio Rental is not charged per person
 $freePaxLimit    = 5;
 $extraPersonRate = 100;
 
@@ -179,6 +183,10 @@ $studio_slots_json     = json_encode($studio_slots);
             cursor: pointer;
         }
         .refund-agree input { margin-top: 3px; }
+
+        /* ── Required-field marker ── */
+        .req { color: #d00000; font-weight: 700; }
+        .req-legend { font-size: .85rem; margin: 0 0 12px; opacity: .8; }
     </style>
 </head>
 <body>
@@ -245,9 +253,11 @@ $studio_slots_json     = json_encode($studio_slots);
         <!-- ═══ LEFT: calendar + time ═══ -->
         <div class="booking-col booking-col--left">
 
+            <p class="req-legend"><span class="req" aria-hidden="true">*</span> Required field</p>
+
             <div class="calendar-card">
                 <div class="cal-card-head">
-                    <h3>Choose your date</h3>
+                    <h3>Choose your date<span class="req" aria-hidden="true"> *</span></h3>
                     <div class="cal-nav">
                         <button type="button" class="cal-nav-btn" id="calPrev" aria-label="Previous month">
                             <i class="fas fa-chevron-left" aria-hidden="true"></i>
@@ -276,7 +286,7 @@ $studio_slots_json     = json_encode($studio_slots);
             <?php if ($is_studio): ?>
             <div class="form-group">
                 <label>
-                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Time to Book — choose your time slot
+                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Time to Book — choose your time slot<span class="req" aria-hidden="true"> *</span>
                 </label>
                 <div class="slot-grid" id="slotGrid">
                     <?php foreach ($studio_slots as $slot): ?>
@@ -292,7 +302,7 @@ $studio_slots_json     = json_encode($studio_slots);
             <?php else: ?>
             <div class="form-group">
                 <label for="event_time">
-                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Wedding Time
+                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Wedding Time<span class="req" aria-hidden="true"> *</span>
                 </label>
                 <input
                     type="time"
@@ -331,7 +341,7 @@ $studio_slots_json     = json_encode($studio_slots);
                     <strong class="highlight" id="downPaymentValue">₱<?php echo number_format($downPayment, 2); ?></strong>
                 </div>
                 <small class="field-hint" style="display:block;margin-top:6px;">
-                    <i class="fas fa-circle-info" aria-hidden="true"></i> The down payment is non-refundable.
+                    <i class="fas fa-circle-info" aria-hidden="true"></i> The down payment is non-refundable and must be paid within <?php echo (int) DOWNPAYMENT_DEADLINE_DAYS; ?> days after the studio approves your booking, otherwise it is cancelled automatically.
                 </small>
             </div>
 
@@ -363,7 +373,7 @@ $studio_slots_json     = json_encode($studio_slots);
             <div class="form-row">
                 <div class="form-group">
                     <label for="phone_display">
-                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number
+                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number<span class="req" aria-hidden="true"> *</span>
                     </label>
                     <div class="phone-field" id="phoneField">
                         <span class="phone-prefix"><i class="fas fa-phone-flip" aria-hidden="true"></i>+63</span>
@@ -377,7 +387,7 @@ $studio_slots_json     = json_encode($studio_slots);
                 </div>
 
                 <div class="form-group">
-                    <label for="shoot_type"><i class="fas fa-camera" style="color:#000000;margin-right:6px;"></i>Shoot Type</label>
+                    <label for="shoot_type"><i class="fas fa-camera" style="color:#000000;margin-right:6px;"></i>Shoot Type<span class="req" aria-hidden="true"> *</span></label>
                     <input type="text" id="shoot_type" name="shoot_type" placeholder="e.g. Pre-Debut, Family, Maternity" required>
                 </div>
             </div>
@@ -395,9 +405,13 @@ $studio_slots_json     = json_encode($studio_slots);
 
             <div class="form-row">
                 <div class="form-group">
-                    <label for="family_count">Total # of Family (max 5 pax)</label>
-                    <input type="number" id="family_count" name="family_count" min="1" placeholder="e.g. 4">
-                    <small class="field-hint">Extra person: +₱100 each. 3 years old and below shoot free.</small>
+                    <label for="family_count">Total # of People<?= $appliesExtraFee ? ' (up to 5 included)' : '' ?><?= $appliesExtraFee ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
+                    <input type="number" id="family_count" name="family_count" min="1" placeholder="e.g. 4"<?= $appliesExtraFee ? ' required' : '' ?>>
+                    <?php if ($appliesExtraFee): ?>
+                    <small class="field-hint">Extra person: +₱100 each beyond 5. 3 years old and below shoot free.</small>
+                    <?php else: ?>
+                    <small class="field-hint">No extra-person fee for Studio Rental.</small>
+                    <?php endif; ?>
                 </div>
                 <?php if ($show_birthday_field): ?>
                 <div class="form-group">
@@ -417,14 +431,14 @@ $studio_slots_json     = json_encode($studio_slots);
             <div class="form-row">
                 <div class="form-group">
                     <label for="location">
-                        <i class="fas fa-location-dot" style="color: #000000;margin-right:6px;"></i>Venue / Address
+                        <i class="fas fa-location-dot" style="color: #000000;margin-right:6px;"></i>Venue / Address<span class="req" aria-hidden="true"> *</span>
                     </label>
                     <input type="text" id="location" name="location" placeholder="Enter the venue or address" required>
                 </div>
 
                 <div class="form-group">
                     <label for="phone_display">
-                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number
+                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number<span class="req" aria-hidden="true"> *</span>
                     </label>
                     <div class="phone-field" id="phoneField">
                         <span class="phone-prefix"><i class="fas fa-phone-flip" aria-hidden="true"></i>+63</span>
@@ -494,7 +508,7 @@ $studio_slots_json     = json_encode($studio_slots);
 
             <label class="refund-agree" for="agreeNonRefundable">
                 <input type="checkbox" name="agree_nonrefundable" value="1" id="agreeNonRefundable" required>
-                <span>I understand that the down payment is non-refundable.</span>
+                <span>I understand that the down payment is non-refundable.<span class="req" aria-hidden="true"> *</span></span>
             </label>
 
             <button type="submit" class="glass-btn">
@@ -765,7 +779,7 @@ $studio_slots_json     = json_encode($studio_slots);
 </script>
 
 <script>
-    // ── Family Shoot: live extra-person fee (+₱100 per pax beyond 5) ────
+    // ── Studio services: live extra-person fee (+₱100 per pax beyond 5) ────
     // This is a preview only — process_booking.php recalculates the real
     // fee server-side from the submitted family_count, so this can't be
     // tampered with to lower the actual down payment.
@@ -773,12 +787,12 @@ $studio_slots_json     = json_encode($studio_slots);
         const familyCountInput = document.getElementById('family_count');
         if (!familyCountInput) return; // not a studio booking
 
-        const isFamilyShoot   = <?= $isFamilyShoot ? 'true' : 'false' ?>;
+        const appliesExtraFee = <?= $appliesExtraFee ? 'true' : 'false' ?>;
         const basePrice       = <?= (int) $price ?>;
         const freePaxLimit    = <?= (int) $freePaxLimit ?>;
         const extraPersonRate = <?= (int) $extraPersonRate ?>;
 
-        if (!isFamilyShoot) return; // only Family Shoot packages charge per-head
+        if (!appliesExtraFee) return; // event/wedding packages don't charge per-head
 
         const extraFeeRow   = document.getElementById('extraFeeRow');
         const extraFeeValue = document.getElementById('extraFeeValue');

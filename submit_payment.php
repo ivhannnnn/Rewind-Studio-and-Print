@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include "db.php";
+require_once __DIR__ . '/downpayment_helpers.php';
 
 if (!isset($_SESSION['user'])) {
     header("Location: login.php");
@@ -24,8 +25,20 @@ if ($booking_id <= 0 || $amount <= 0 || $reference === '') {
     die("Invalid submission. Please go back and try again.");
 }
 
-if (!preg_match('/^\d{10,13}$/', $reference)) {
-    die("Invalid GCash reference number. Please go back and enter a valid one.");
+if (!preg_match('/^[A-Za-z0-9]{6,20}$/', $reference)) {
+    die("Invalid reference number. Please go back and enter 6–20 letters/digits.");
+}
+
+// ── Enforce the down-payment deadline (server-side, can't be bypassed) ──────
+expire_overdue_downpayments($conn);
+
+$dpSecondsSql = downpayment_seconds_left_sql();
+$dl = $conn->prepare("SELECT status, payment_status, {$dpSecondsSql} FROM bookings WHERE id = ? AND user_id = ?");
+$dl->bind_param("ii", $booking_id, $user_id);
+$dl->execute();
+$dlRow = $dl->get_result()->fetch_assoc();
+if ($dlRow && downpayment_was_expired($dlRow)) {
+    die("Sorry, the " . DOWNPAYMENT_DEADLINE_DAYS . "-day deadline to pay the down payment has passed, so this booking was cancelled. Please make a new booking.");
 }
 
 // ── Verify the booking belongs to this user and is Approved ─────────────────
@@ -53,8 +66,22 @@ if (!is_writable($upload_dir)) {
     die("Server storage isn't writable right now. Please contact the studio — the uploads/receipts folder needs write permission for the web server.");
 }
 
+function upload_error_message(int $code): string {
+    switch ($code) {
+        case UPLOAD_ERR_INI_SIZE:
+        case UPLOAD_ERR_FORM_SIZE: return "That image is too large for the server (PHP upload limit). Please upload a smaller screenshot.";
+        case UPLOAD_ERR_PARTIAL:   return "The upload was interrupted. Please try again.";
+        case UPLOAD_ERR_NO_FILE:   return "Please upload your payment receipt screenshot.";
+        case UPLOAD_ERR_NO_TMP_DIR:
+        case UPLOAD_ERR_CANT_WRITE: return "Server could not store the upload (temp folder problem). Please contact the studio.";
+        default:                   return "Upload failed (error code $code). Please try again.";
+    }
+}
+
 if (empty($_FILES['receipt_image']['tmp_name'])) {
-    die("Please upload your GCash receipt screenshot.");
+    $err = $_FILES['receipt_image']['error'] ?? UPLOAD_ERR_NO_FILE;
+    error_log("submit_payment.php: upload error code $err");
+    die(upload_error_message((int) $err));
 }
 
 $file = $_FILES['receipt_image'];

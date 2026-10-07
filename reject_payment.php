@@ -49,7 +49,8 @@ $stmt = $conn->prepare("
     SET payment_status   = 'Unpaid',
         receipt_image    = NULL,
         reference_number = NULL,
-        reject_reason    = ?
+        reject_reason    = ?,
+        approved_at      = NOW()   -- restart the 7-day window so the customer can re-submit
     WHERE id = ?
 ");
 $stmt->bind_param("si", $reject_reason, $booking_id);

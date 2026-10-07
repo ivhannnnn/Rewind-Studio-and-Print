@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/downpayment_helpers.php';
 
 /* ── Security headers ─────────────────────────────────────────────────── */
 header("X-Frame-Options: DENY");
@@ -17,6 +18,9 @@ if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
 if (empty($_SESSION['admin_csrf'])) {
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
 }
+
+/* Cancel Approved bookings that missed the 7-day down-payment deadline */
+expire_overdue_downpayments($conn);
 
 /* ── Handle POST action ───────────────────────────────────────────────── */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -84,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
    purely by recency — mirrors the same sort priority used on the
    Payments page. ─────────────────────────────────────────────────────── */
 $bookingsResult = $conn->query("
-    SELECT b.*, u.full_name, u.email
+    SELECT b.*, u.full_name, u.email, " . downpayment_seconds_left_sql('b') . "
     FROM   bookings b
     JOIN   users    u ON b.user_id = u.id
     ORDER  BY
@@ -663,6 +667,10 @@ $initials = function (string $name): string {
                                             <span class="waiting-payment">
                                                 <i class="fas fa-hourglass-half" aria-hidden="true"></i>
                                                 Waiting for customer payment…
+                                                <?php if (!empty($row['approved_at'])): ?>
+                                                    — due <?= htmlspecialchars(downpayment_deadline_label($row['approved_at']), ENT_QUOTES, 'UTF-8') ?>
+                                                    (<?= htmlspecialchars(downpayment_time_left_label($row['dp_seconds_left'] ?? null), ENT_QUOTES, 'UTF-8') ?>)
+                                                <?php endif; ?>
                                             </span>
 
                                         <?php elseif ($pstatus === 'pending verification'): ?>

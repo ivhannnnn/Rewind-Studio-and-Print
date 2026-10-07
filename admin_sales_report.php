@@ -30,10 +30,23 @@ $prepared_by = "Ivhan Jedd A. Alias";
    Follows the booking flow used in admin_bookings.php / admin_payments.php:
      Pending / Approved + payment not verified  -> nothing yet
      Payment_status = 'Paid' (down payment OK)  -> down payment only
+     + balance_status = 'Paid' (verified)       -> down payment + remaining
+                                                   balance (= full price)
      Status = 'Completed' (Finish Event)        -> full package price
      Status = 'Cancelled' + Paid                -> down payment only
                                                    (non-refundable, so kept)
      Rejected / Cancelled without payment       -> nothing ────────────────── */
+/* Verified remaining-balance payment (package price − down payment). Only
+   counts once the admin has approved the balance receipt, and never on a
+   booking whose down payment itself isn't verified. */
+function balance_paid_amount(array $row): float {
+    $status = strtolower(trim($row['status'] ?? ''));
+    $pay    = strtolower(trim($row['payment_status'] ?? ''));
+    $bal    = strtolower(trim($row['balance_status'] ?? ''));
+    if ($bal !== 'paid' || $pay !== 'paid') return 0.0;
+    if (in_array($status, ['rejected', 'cancelled'], true)) return 0.0;
+    return max(0.0, (float) $row['package_price'] - (float) ($row['down_payment'] ?? 0));
+}
 function sales_amount(array $row): float {
     $status = strtolower(trim($row['status'] ?? ''));
     $pay    = strtolower(trim($row['payment_status'] ?? ''));
@@ -45,7 +58,7 @@ function sales_amount(array $row): float {
     }
 
     if ($status === 'completed') return (float) $row['package_price'];
-    if ($pay === 'paid')         return (float) ($row['down_payment'] ?? 0);
+    if ($pay === 'paid')         return (float) ($row['down_payment'] ?? 0) + balance_paid_amount($row);
     return 0.0;
 }
 function counts_as_revenue(array $row): bool {
@@ -653,7 +666,8 @@ $to_label   = date('M j, Y', strtotime($period_end));
             </p>
             <p class="sales-note" style="font-size:0.78rem; margin:0 0 10px 0; color:#000000;">
                 Package Price is the full price of the booking. Payments is what is recorded as sales:
-                the down payment once it is verified (Paid), or the full package price once the event is marked Completed.
+                the down payment once it is verified (Paid), plus the remaining balance once that is verified too,
+                or the full package price once the event is marked Completed.
                 Cancelled bookings with a verified down payment are included at the down payment amount, since it is non-refundable.
                 Dimmed rows are not counted yet.
             </p>
@@ -666,6 +680,7 @@ $to_label   = date('M j, Y', strtotime($period_end));
                             <th>Type</th>
                             <th style="text-align:right;">Package Price</th>
                             <th style="text-align:right;">Down Payment</th>
+                            <th style="text-align:right;">Balance Paid</th>
                             <th style="text-align:right;">Payments</th>
                         </tr>
                     </thead>
@@ -678,13 +693,14 @@ $to_label   = date('M j, Y', strtotime($period_end));
                             <td><?= htmlspecialchars($type_cell($row), ENT_QUOTES, 'UTF-8') ?></td>
                             <td style="text-align:right;"><?= $peso($row['package_price']) ?></td>
                             <td style="text-align:right;"><?= $peso($row['down_payment']) ?></td>
+                            <td style="text-align:right;"><?= $peso(balance_paid_amount($row)) ?></td>
                             <td style="text-align:right;"><?= $peso(sales_amount($row)) ?></td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="4">Total</td>
+                            <td colspan="5">Total</td>
                             <td style="text-align:right;"><?= $peso($total_revenue) ?></td>
                         </tr>
                     </tfoot>
@@ -710,6 +726,7 @@ $to_label   = date('M j, Y', strtotime($period_end));
                         <th>TYPE</th>
                         <th class="amount-col">package price</th>
                         <th class="amount-col">down payment</th>
+                        <th class="amount-col">balance paid</th>
                         <th class="amount-col">payments</th>
                     </tr>
                 </thead>
@@ -720,13 +737,14 @@ $to_label   = date('M j, Y', strtotime($period_end));
                         <td><?= htmlspecialchars($type_cell($row), ENT_QUOTES, 'UTF-8') ?></td>
                         <td class="amount-col"><?= $peso($row['package_price']) ?></td>
                         <td class="amount-col"><?= $peso($row['down_payment']) ?></td>
+                        <td class="amount-col"><?= $peso(balance_paid_amount($row)) ?></td>
                         <td class="amount-col"><?= $peso(sales_amount($row)) ?></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="4">TOTAL</td>
+                        <td colspan="5">TOTAL</td>
                         <td class="amount-col"><?= $peso($total_revenue) ?></td>
                     </tr>
                 </tfoot>

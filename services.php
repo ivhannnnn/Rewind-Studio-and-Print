@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include 'db.php';
+require_once __DIR__ . '/downpayment_helpers.php';
+
+// Free up dates held by Approved bookings that were never paid within 7 days
+expire_overdue_downpayments($conn);
  
 // ── Safe current page ─────────────────────────────────────────────────────────
 $current = basename($_SERVER['PHP_SELF']);
@@ -75,7 +79,7 @@ $familyShootPackages = [
         'desc'  => '1-hour studio session with 80–100 enhanced photos.',
     ],
 ];
-$familyShootNote = 'Package covers a maximum of 5 pax. Extra person: +₱100 each. Children 3 years old and below shoot free of charge.';
+$familyShootNote = 'Studio packages cover up to 5 pax. Extra person: +₱100 each. Children 3 years old and below shoot free of charge.';
 
 // À la carte studio services — sample starting rates shown to enable booking
 $studioAlaCarte = [
@@ -744,6 +748,10 @@ $loggedIn = isset($_SESSION['user']);
             <?php foreach ($studioAlaCarte as $item): render_alacarte_card($item, $loggedIn); endforeach; ?>
             <?php foreach ($services as $item): render_alacarte_card($item, $loggedIn); endforeach; ?>
         </div>
+        <p class="fee-notice">
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            Maternity &amp; Newborn cover up to 5 pax. Extra person: +₱100 each. Children 3 years old and below shoot free of charge. No extra-person fee for Studio Rental.
+        </p>
     </section>
 
     <section class="package-section">
@@ -754,6 +762,10 @@ $loggedIn = isset($_SESSION['user']);
         <div class="services">
             <?php foreach ($preBirthdayPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
         </div>
+        <p class="fee-notice">
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            <?= htmlspecialchars($familyShootNote, ENT_QUOTES, 'UTF-8') ?>
+        </p>
     </section>
 
     <section class="package-section">

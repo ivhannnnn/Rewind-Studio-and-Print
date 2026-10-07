@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/balance_helpers.php';
+require_once __DIR__ . '/downpayment_helpers.php';
 
 if (!isset($_SESSION['user'])) {
     header("Location: login.php");
@@ -14,9 +16,14 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
+// Cancel any Approved booking whose 7-day down-payment window has lapsed
+expire_overdue_downpayments($conn);
+
+$dpSecondsSql = downpayment_seconds_left_sql('b');
 $stmt = $conn->prepare("
     SELECT
         b.*,
+        {$dpSecondsSql},
         r.rating,
         r.feedback
     FROM bookings b
@@ -185,6 +192,9 @@ $current = basename($_SERVER['PHP_SELF']);
                 <p><strong>Booking ID:</strong> #<?= (int)$row['id']; ?></p>
                 <p><strong>Service:</strong> <?= htmlspecialchars($row['service_name']); ?></p>
                 <p><strong>Date:</strong> <?= $dateFormatted; ?></p>
+                <?php if (!empty($row['event_date'])): ?>
+                    <p><strong>Event Date:</strong> <?= htmlspecialchars(date('F j, Y', strtotime($row['event_date']))); ?></p>
+                <?php endif; ?>
                 <?php if (!empty($row['phone_number'])): ?>
                     <p><strong>Contact Number:</strong> <?= htmlspecialchars($row['phone_number']); ?></p>
                 <?php endif; ?>
@@ -209,6 +219,14 @@ $current = basename($_SERVER['PHP_SELF']);
                     <i class="fas fa-credit-card" style="margin-right:6px;"></i>
                     Pay Down Payment (30%)
                 </a>
+                <?php if (!empty($row['approved_at'])): ?>
+                    <div class="payment-pending-notice">
+                        <i class="fas fa-clock" style="margin-right:6px;"></i>
+                        Pay by <strong><?= htmlspecialchars(downpayment_deadline_label($row['approved_at']), ENT_QUOTES, 'UTF-8'); ?></strong>
+                        (<?= htmlspecialchars(downpayment_time_left_label($row['dp_seconds_left'] ?? null), ENT_QUOTES, 'UTF-8'); ?>)
+                        or this booking is cancelled automatically.
+                    </div>
+                <?php endif; ?>
 
             <?php elseif ($status === 'approved' && $payment === 'pending verification'): ?>
 
@@ -227,12 +245,62 @@ $current = basename($_SERVER['PHP_SELF']);
             <?php endif; ?>
             <!-- ── END DOWN PAYMENT SECTION ───────────────────────── -->
 
+            <!-- ── REMAINING BALANCE SECTION ───────────────────────── -->
+            <?php
+                $balStatus = strtolower(trim($row['balance_status'] ?? 'unpaid'));
+                $balDue    = booking_balance_due($row);
+                if ($status === 'confirmed' && $payment === 'paid' && $balDue > 0):
+            ?>
+                <?php if ($balStatus === 'paid'): ?>
+
+                    <div class="payment-paid-notice">
+                        <i class="fas fa-circle-check" style="margin-right:6px;"></i>
+                        Remaining balance paid — you're fully paid for this booking.
+                    </div>
+
+                <?php elseif ($balStatus === 'pending verification'): ?>
+
+                    <div class="payment-pending-notice">
+                        <i class="fas fa-hourglass-half" style="margin-right:6px;"></i>
+                        Balance receipt submitted — waiting for admin to verify
+                    </div>
+
+                <?php elseif (balance_payable($row)): ?>
+
+                    <?php if (!empty($row['balance_reject_reason'])): ?>
+                        <div class="payment-pending-notice">
+                            <i class="fas fa-circle-exclamation" style="margin-right:6px;"></i>
+                            Balance receipt rejected: <?= htmlspecialchars($row['balance_reject_reason']); ?>
+                        </div>
+                    <?php endif; ?>
+                    <a href="pay_balance.php?booking_id=<?= (int)$row['id']; ?>" class="btn-pay">
+                        <i class="fas fa-wallet" style="margin-right:6px;"></i>
+                        Pay Remaining Balance (₱<?= number_format($balDue, 2); ?>)
+                    </a>
+                    <div class="payment-pending-notice">
+                        <i class="fas fa-calendar-check" style="margin-right:6px;"></i>
+                        Pay online until <?= htmlspecialchars(balance_deadline_label($row['event_date'])); ?> (before your event date)
+                    </div>
+
+                <?php else: ?>
+
+                    <div class="payment-pending-notice">
+                        <i class="fas fa-circle-info" style="margin-right:6px;"></i>
+                        Online balance payment has closed — please message admin to settle ₱<?= number_format($balDue, 2); ?>.
+                    </div>
+
+                <?php endif; ?>
+            <?php endif; ?>
+            <!-- ── END REMAINING BALANCE SECTION ───────────────────── -->
+
             <!-- ── CANCEL BOOKING SECTION ──────────────────────────── -->
             <?php if ($status === 'cancelled'): ?>
 
                 <div class="cancelled-notice">
                     <i class="fas fa-ban" style="margin-right:6px;"></i>
-                    This booking has been cancelled.
+                    <?= downpayment_was_expired($row)
+                        ? 'This booking was cancelled because the down payment was not received within ' . (int) DOWNPAYMENT_DEADLINE_DAYS . ' days of approval.'
+                        : 'This booking has been cancelled.'; ?>
                 </div>
 
             <?php elseif (in_array($row['status'], ['Pending', 'Approved'], true) && $payment !== 'paid'): ?>

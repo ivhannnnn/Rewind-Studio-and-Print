@@ -59,7 +59,7 @@ if ($is_admin) {
     // status, or receipt upload change on any booking flips this.
     $row = $conn->query("
         SELECT COUNT(*) AS c,
-               MD5(GROUP_CONCAT(id, ':', IFNULL(status, ''), ':', IFNULL(payment_status, ''), ':', IFNULL(receipt_image, '')
+               MD5(GROUP_CONCAT(id, ':', IFNULL(status, ''), ':', IFNULL(payment_status, ''), ':', IFNULL(receipt_image, ''), ':', IFNULL(balance_status, ''), ':', IFNULL(balance_receipt_image, '')
                                  ORDER BY id SEPARATOR '|')) AS sig
         FROM bookings
     ")->fetch_assoc();
@@ -117,7 +117,7 @@ if ($is_user) {
     // booking_status.php — this customer's own bookings only.
     $stmt = $conn->prepare("
         SELECT COUNT(*) AS c,
-               MD5(GROUP_CONCAT(id, ':', IFNULL(status, ''), ':', IFNULL(payment_status, '') ORDER BY id SEPARATOR '|')) AS sig
+               MD5(GROUP_CONCAT(id, ':', IFNULL(status, ''), ':', IFNULL(payment_status, ''), ':', IFNULL(balance_status, '') ORDER BY id SEPARATOR '|')) AS sig
         FROM bookings
         WHERE user_id = ?
     ");

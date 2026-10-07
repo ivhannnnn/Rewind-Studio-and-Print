@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/downpayment_helpers.php';
+
+// Free up dates held by Approved bookings that were never paid within 7 days
+expire_overdue_downpayments($conn);
 
 // ================= CHECK LOGIN (member OR guest) =================
 
@@ -114,9 +118,11 @@ $prices = [
 // The 5 fixed time slots studio bookings must choose from.
 $studio_slots = ['9:00-10:00 am', '10:30-11:30 am', '1:00-2:00 pm', '2:30-3:30 pm', '4:00-5:00 pm'];
 
-// Family Shoot packages cover up to 5 pax; every additional person is
-// +₱100. This is the single source of truth for the fee — book.php only
-// shows a client-side preview of the same rate for the user's convenience.
+// EVERY studio service EXCEPT Studio Rental (Photo Studio, Outdoor, Family
+// Shoot, Graduation, Maternity, Newborn) covers up to 5 pax; every additional
+// person is +₱100. This is the single source of truth for the fee —
+// book.php only shows a client-side preview of the same rate.
+// (Constant names kept as-is so the rest of the file doesn't change.)
 $FAMILY_SHOOT_FREE_PAX_LIMIT = 5;
 $FAMILY_SHOOT_EXTRA_PERSON_RATE = 100;
 
@@ -164,6 +170,15 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $celebrant_nickname = trim($_POST['celebrant_nickname'] ?? '');
         $family_count_raw   = trim($_POST['family_count'] ?? '');
         $family_count       = ($family_count_raw !== '') ? (int) $family_count_raw : null;
+
+        // The head count drives the extra-person fee on every studio service
+        // except Studio Rental (a rental isn't priced per person), so it can't
+        // be left blank there (browser "required" can be bypassed).
+        if ($service_name !== 'Studio Rental' && ($family_count === null || $family_count < 1)) {
+            $_SESSION['booking_error'] = "❌ Please enter the total number of people for the shoot.";
+            header("Location: book.php?service=" . urlencode($service_name));
+            exit();
+        }
         $celebrant_birthday = trim($_POST['celebrant_birthday'] ?? '') ?: null;
         $theme              = trim($_POST['theme'] ?? '');
         $location           = trim($_POST['location'] ?? ''); // studio venue is always our studio, but keep field for consistency
@@ -224,17 +239,16 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     }
 
     // ================= PRICE =================
-    // Family Shoot packages cover up to 5 pax; every pax beyond that adds
+    // Every studio service covers up to 5 pax; every pax beyond that adds
     // ₱100 to the package price (and therefore to the 30% down payment).
     // This is computed here from the submitted family_count — never from
     // a client-supplied total — so it can't be tampered with in the form.
 
     $package_price = $service_info['price'];
 
-    $is_family_shoot = (strpos($service_name, 'Family Shoot') === 0);
     $extra_person_fee = 0;
 
-    if ($is_family_shoot && $family_count !== null && $family_count > $FAMILY_SHOOT_FREE_PAX_LIMIT) {
+    if ($is_studio && $service_name !== 'Studio Rental' && $family_count !== null && $family_count > $FAMILY_SHOOT_FREE_PAX_LIMIT) {
         $extra_pax = $family_count - $FAMILY_SHOOT_FREE_PAX_LIMIT;
         $extra_person_fee = $extra_pax * $FAMILY_SHOOT_EXTRA_PERSON_RATE;
         $package_price += $extra_person_fee;

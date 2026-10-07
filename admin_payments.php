@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/balance_helpers.php';
+require_once __DIR__ . '/downpayment_helpers.php';
 header("X-Frame-Options: DENY");
 header("X-Content-Type-Options: nosniff");
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
@@ -16,6 +18,9 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 $csrf_token = $_SESSION['csrf_token'];
+/* Cancel Approved bookings that missed the 7-day down-payment deadline */
+expire_overdue_downpayments($conn);
+
 /* ── Fetch bookings awaiting payment verification ──────────────────────── */
 $pendingResult = $conn->query("
     SELECT b.*, u.full_name, u.email
@@ -23,6 +28,7 @@ $pendingResult = $conn->query("
     JOIN   users    u ON b.user_id = u.id
     WHERE  b.payment_status IN ('Pending Verification', 'Unpaid', 'Paid')
     ORDER  BY
+        CASE WHEN b.balance_status = 'Pending Verification' THEN 0 ELSE 1 END,
         CASE b.payment_status
             WHEN 'Pending Verification' THEN 1
             WHEN 'Unpaid'              THEN 2
@@ -417,8 +423,10 @@ $initials = function (string $name): string {
                             $pstatus  = strtolower(trim($row['payment_status']));
                             $pclass   = str_replace(' ', '-', $pstatus);
                             $downpay  = (float) $row['down_payment'];
+                            $balPending = strtolower(trim($row['balance_status'] ?? '')) === 'pending verification';
+                            if ($balPending) { $pclass = 'pending-verification'; }
                             $searchBlob = mb_strtolower(
-                                $row['full_name'] . ' ' . $row['email'] . ' ' . ($row['reference_number'] ?? '') . ' ' . $row['service_name']
+                                $row['full_name'] . ' ' . $row['email'] . ' ' . ($row['reference_number'] ?? '') . ' ' . ($row['balance_reference_number'] ?? '') . ' ' . $row['service_name']
                             );
                         ?>
                             <button
@@ -438,7 +446,7 @@ $initials = function (string $name): string {
                                     <div class="pm-row-service"><?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?></div>
                                     <div class="pm-row-line3">
                                         <span class="pm-row-badge <?= htmlspecialchars($pclass, ENT_QUOTES, 'UTF-8') ?>">
-                                            <?= htmlspecialchars($row['payment_status'], ENT_QUOTES, 'UTF-8') ?>
+                                            <?= $balPending ? 'Balance · Pending Verification' : htmlspecialchars($row['payment_status'], ENT_QUOTES, 'UTF-8') ?>
                                         </span>
                                         <span class="pm-row-date">#<?= $rid ?> · <?= date('M j', strtotime($row['event_date'])) ?></span>
                                     </div>
@@ -525,7 +533,7 @@ $initials = function (string $name): string {
                                                 <i class="fas fa-check"></i> Approve
                                             </button>
                                         </form>
-                                        <button class="btn btn-reject" onclick="openRejectModal(<?= $rid ?>)">
+                                        <button class="btn btn-reject" onclick="openRejectModal(<?= $rid ?>, 'down')">
                                             <i class="fas fa-times"></i> Reject
                                         </button>
                                     <?php elseif ($pstatus === 'paid'): ?>
@@ -538,6 +546,67 @@ $initials = function (string $name): string {
                                         </span>
                                     <?php endif; ?>
                                 </div>
+
+                                <?php
+                                    // ── Remaining balance (shown once the down payment is verified) ──
+                                    $balStatus = strtolower(trim($row['balance_status'] ?? 'unpaid'));
+                                    $balClass  = str_replace(' ', '-', $balStatus);
+                                    $balDue    = booking_balance_due($row);
+                                    if ($pstatus === 'paid' && $balDue > 0):
+                                ?>
+                                <hr style="border:0;border-top:1px solid var(--pm-border);margin:18px 0;">
+                                <h4 style="margin:0 0 10px;">Remaining Balance</h4>
+                                <span class="pay-badge <?= htmlspecialchars($balClass, ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars($row['balance_status'] ?? 'Unpaid', ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+                                <div class="info-grid">
+                                    <div class="info-item">
+                                        <label>Balance Due</label>
+                                        <span style="font-weight:700;">₱<?= number_format($balDue, 2) ?></span>
+                                    </div>
+                                    <div class="info-item">
+                                        <label>Pay Before</label>
+                                        <span><?= htmlspecialchars(balance_deadline_label($row['event_date']), ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+                                    <?php if (!empty($row['balance_reference_number'])): ?>
+                                    <div class="info-item">
+                                        <label>Balance Reference</label>
+                                        <span><?= htmlspecialchars($row['balance_reference_number'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <?php if (!empty($row['balance_receipt_image'])): ?>
+                                    <img class="receipt-thumb"
+                                         src="<?= htmlspecialchars($row['balance_receipt_image'], ENT_QUOTES, 'UTF-8') ?>"
+                                         alt="Balance Receipt"
+                                         onclick="openLightbox(this.src)">
+                                <?php endif; ?>
+
+                                <div class="card-actions">
+                                    <?php if ($balStatus === 'pending verification'): ?>
+                                        <form method="POST" action="approve_balance_payment.php" style="flex:1;">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                            <input type="hidden" name="booking_id" value="<?= $rid ?>">
+                                            <button type="submit" class="btn btn-approve"
+                                                    onclick="return confirm('Approve balance payment for Booking #<?= $rid ?>?')">
+                                                <i class="fas fa-check"></i> Approve Balance
+                                            </button>
+                                        </form>
+                                        <button type="button" class="btn btn-reject" onclick="openRejectModal(<?= $rid ?>, 'balance')">
+                                            <i class="fas fa-times"></i> Reject
+                                        </button>
+                                    <?php elseif ($balStatus === 'paid'): ?>
+                                        <span class="status-note ok">
+                                            <i class="fas fa-circle-check"></i> Balance verified — fully paid
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="status-note wait">
+                                            <i class="fas fa-hourglass-half"></i> Waiting for customer to pay balance
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -554,7 +623,7 @@ $initials = function (string $name): string {
         <p style="opacity:.7;font-size:.9rem;margin-bottom:14px;">
             The customer will be notified and can re-submit their receipt.
         </p>
-        <form method="POST" action="reject_payment.php">
+        <form method="POST" action="reject_payment.php" id="rejectForm">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             <input type="hidden" name="booking_id" id="rejectBookingId">
             <textarea name="reject_reason" placeholder="Reason for rejection (optional)…"></textarea>
@@ -639,7 +708,10 @@ function pmApplyFilters() {
 }
 
 /* ── Reject modal ──────────────────────────────────────────────────────── */
-function openRejectModal(id) {
+function openRejectModal(id, type) {
+    // 'down' -> reject the down-payment receipt, 'balance' -> the remaining-balance receipt
+    document.getElementById('rejectForm').action =
+        (type === 'balance') ? 'reject_balance_payment.php' : 'reject_payment.php';
     document.getElementById('rejectBookingId').value = id;
     document.getElementById('rejectModal').classList.add('open');
 }

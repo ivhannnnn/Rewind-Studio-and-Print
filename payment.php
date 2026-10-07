@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include "db.php";
+require_once __DIR__ . '/downpayment_helpers.php';
 
 if (!isset($_SESSION['user'])) {
     header("Location: login.php");
@@ -18,9 +19,13 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
+// Cancel any Approved booking whose 7-day down-payment window has lapsed
+expire_overdue_downpayments($conn);
+
+$dpSecondsSql = downpayment_seconds_left_sql();
 // Fetch the booking — must belong to this user and be Approved + Unpaid
 $stmt = $conn->prepare("
-    SELECT id, service_name, package_price, down_payment, payment_status, status
+    SELECT id, service_name, package_price, down_payment, payment_status, status, approved_at, {$dpSecondsSql}
     FROM   bookings
     WHERE  id = ? AND user_id = ?
 ");
@@ -29,6 +34,13 @@ $stmt->execute();
 $booking = $stmt->get_result()->fetch_assoc();
 
 if (!$booking) {
+    header("Location: booking_status.php");
+    exit();
+}
+
+// Deadline passed -> tell the customer why, instead of a silent redirect
+if (downpayment_was_expired($booking)) {
+    $_SESSION['msg'] = ['type' => 'error', 'text' => "Booking #{$booking_id} was cancelled because the down payment was not received within " . DOWNPAYMENT_DEADLINE_DAYS . " days of approval. You're welcome to make a new booking."];
     header("Location: booking_status.php");
     exit();
 }
@@ -235,6 +247,17 @@ $balance = $package_price - $down_payment;
     <h2><i class="fas fa-credit-card" style="color: #000000;margin-right:8px;"></i>Down Payment</h2>
     <p class="sub">Booking #<?= $booking_id ?> — <?= $service ?></p>
 
+    <!-- Payment deadline -->
+    <div class="refund-notice" role="note">
+        <i class="fas fa-clock" aria-hidden="true"></i>
+        <div>
+            <strong>Pay within <?= (int) DOWNPAYMENT_DEADLINE_DAYS ?> days of approval.</strong>
+            Deadline: <strong><?= htmlspecialchars(downpayment_deadline_label($booking['approved_at'] ?? null), ENT_QUOTES, 'UTF-8') ?></strong>
+            (<?= htmlspecialchars(downpayment_time_left_label($booking['dp_seconds_left'] ?? null), ENT_QUOTES, 'UTF-8') ?>).
+            Unpaid bookings are cancelled automatically and the date is released.
+        </div>
+    </div>
+
     <!-- Non-refundable notice -->
     <div class="refund-notice" role="note">
         <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
@@ -255,7 +278,7 @@ $balance = $package_price - $down_payment;
             <td>₱<?= number_format($down_payment, 2) ?></td>
         </tr>
         <tr class="balance">
-            <td>Remaining Balance (on event day)</td>
+            <td>Remaining Balance (pay before your event date)</td>
             <td>₱<?= number_format($balance, 2) ?></td>
         </tr>
     </table>
