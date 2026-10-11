@@ -348,9 +348,12 @@ label {
     letter-spacing: 0.02em;
 }
 
+/* FIX: type="number" was missing here, so "Total # of People" rendered as a
+   small unstyled pill instead of matching the other inputs. */
 input[type="date"],
 input[type="time"],
 input[type="text"],
+input[type="number"],
 textarea {
     width: 100%;
     max-width: 100%;
@@ -367,6 +370,14 @@ textarea {
     appearance: none;
     -webkit-appearance: none;
     min-width: 0;
+}
+
+/* Hide the native number spinner so it matches the other inputs. */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 input::placeholder,
@@ -560,7 +571,7 @@ textarea { resize: vertical; min-height: 120px; }
 .booking-shell {
     display: flex;
     gap: 34px;
-    align-items: flex-start;
+    align-items: stretch;
     flex-wrap: wrap;
 }
 
@@ -768,15 +779,19 @@ textarea { resize: vertical; min-height: 120px; }
 }
 
 /* ── Studio time-slot picker ─────────────────────────────────────────────── */
+/* 5 slots laid out as a tidy 3 + 2 grid that fills the full width. */
 .slot-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    grid-template-columns: repeat(6, 1fr);
     gap: 10px;
     margin-top: 6px;
 }
+.slot-btn:nth-child(-n+3) { grid-column: span 2; }
+.slot-btn:nth-child(n+4)  { grid-column: span 3; }
 
 .slot-btn {
-    padding: 12px 10px;
+    padding: 12px 6px;
+    white-space: nowrap;
     border: 1.5px solid #000000;
     border-radius: var(--radius-sm);
     background: #ffffff;
@@ -800,3 +815,80 @@ textarea { resize: vertical; min-height: 120px; }
     cursor: not-allowed;
     text-decoration: line-through;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NEAT LAYOUT — one consistent rhythm for both columns
+   Each column is a flex stack with a single 20px gap, so individual
+   blocks no longer carry their own ad-hoc bottom margins.
+═══════════════════════════════════════════════════════════════════════════ */
+.booking-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.booking-col > * { margin-bottom: 0; }
+
+/* Rows use their own gap; fields inside shouldn't add extra bottom space. */
+.form-row { gap: 20px; align-items: start; }
+.form-row .form-group { margin-bottom: 0; }
+.form-group { margin-bottom: 0; }
+
+/* Same padding on every card so the two columns look uniform. */
+.calendar-card,
+.summary-card,
+.process-card { padding: 22px 24px; }
+
+/* Compact, evenly spaced booking steps. */
+.step { padding: 10px 14px; margin-bottom: 8px; }
+
+/* Section heading above the details fields. */
+.section-title {
+    font-family: 'Poppins', serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #000000;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #000000;
+}
+
+/* Notes box grows to fill leftover space so the left column ends
+   flush with the right column. */
+.notes-group { flex: 1; display: flex; flex-direction: column; }
+.notes-group textarea { flex: 1; min-height: 120px; }
+
+/* Refund notice + checkbox + submit stay together, pinned to the bottom. */
+.submit-block {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.submit-block .glass-btn { margin-top: 0; }
+
+@media (max-width: 700px) {
+    .booking-col { gap: 18px; }
+    .form-row { gap: 18px; }
+}
+
+/* ── Grouped input fields (Your Details) ─────────────────────────────────── */
+.field-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 4px;
+}
+.field-section + .field-section {
+    margin-top: 6px;
+    padding-top: 16px;
+    border-top: 1px dashed rgba(0, 0, 0, 0.25);
+}
+.field-section-title {
+    margin: 0;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: rgba(0, 0, 0, 0.6);
+}
+.field-section .form-group label { display: block; margin-bottom: 6px; }

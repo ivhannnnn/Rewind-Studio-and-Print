@@ -2,6 +2,7 @@
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
 require_once __DIR__ . '/downpayment_helpers.php';
+require_once __DIR__ . '/reschedule_helpers.php';
 
 /* ── Security headers ─────────────────────────────────────────────────── */
 header("X-Frame-Options: DENY");
@@ -34,6 +35,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $id     = (int) ($_POST['id'] ?? 0);
     $action = $_POST['action'] ?? '';
+
+    /* Reschedule: move the booking to a new date/time (needs a reason). */
+    if ($action === 'reschedule' && $id > 0) {
+        $result = reschedule_booking(
+            $conn,
+            $id,
+            trim($_POST['new_date'] ?? ''),
+            trim($_POST['new_time'] ?? ''),
+            (string) ($_POST['reason'] ?? ''),
+            (string) ($_SESSION['admin']['full_name'] ?? 'Admin')
+        );
+        $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
+        $_SESSION['msg'] = ['type' => $result['ok'] ? 'success' : 'error', 'text' => $result['msg']];
+        header("Location: admin_bookings.php");
+        exit();
+    }
 
     /* Whitelist actions — "confirm" added since it was missing from the original switch,
        "cancel" added for cancelling approved / confirmed bookings */
@@ -111,6 +128,9 @@ $bookings = [];
 while ($row = $bookingsResult->fetch_assoc()) {
     $bookings[] = $row;
 }
+
+// Most recent reschedule per booking (shown on the booking detail).
+$latestReschedules = latest_reschedules($conn);
 
 // The query already puts the most actionable status first, so the first
 // row is what opens by default.
@@ -556,6 +576,18 @@ $initials = function (string $name): string {
                                         </span>
                                     </div>
 
+                                    <?php if (!empty($latestReschedules[$id])): $rs = $latestReschedules[$id]; ?>
+                                    <div class="info-row">
+                                        <i class="fas fa-calendar-check" aria-hidden="true"></i>
+                                        <span>
+                                            Rescheduled from
+                                            <?= htmlspecialchars(date('M j, Y', strtotime($rs['old_date'])) . (!empty($rs['old_time']) ? ' · ' . $rs['old_time'] : ''), ENT_QUOTES, 'UTF-8') ?>
+                                            — <em><?= htmlspecialchars($rs['reason'], ENT_QUOTES, 'UTF-8') ?></em>
+                                            <small style="color:var(--bk-muted);">(<?= htmlspecialchars(date('M j, Y', strtotime($rs['created_at'])), ENT_QUOTES, 'UTF-8') ?> by <?= htmlspecialchars($rs['admin_name'], ENT_QUOTES, 'UTF-8') ?>)</small>
+                                        </span>
+                                    </div>
+                                    <?php endif; ?>
+
                                     <?php if (($row['category'] ?? 'event') === 'studio'): ?>
                                         <?php
                                         $studio_bits = array_filter([
@@ -642,6 +674,19 @@ $initials = function (string $name): string {
                                         <i class="fas fa-message" aria-hidden="true"></i>
                                         Chat
                                     </a>
+
+                                    <?php if (in_array($row['status'], RESCHEDULABLE_STATUSES, true)): ?>
+                                        <button type="button" class="btn"
+                                                style="background:#ffffff;color:#000000;"
+                                                data-id="<?= $id ?>"
+                                                data-category="<?= htmlspecialchars(($row['category'] ?? 'event') === 'studio' ? 'studio' : 'event', ENT_QUOTES, 'UTF-8') ?>"
+                                                data-service="<?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                data-date="<?= htmlspecialchars($row['event_date'], ENT_QUOTES, 'UTF-8') ?>"
+                                                data-time="<?= htmlspecialchars((string)($row['event_time'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                                onclick="openReschedule(this)">
+                                            <i class="fas fa-calendar-days" aria-hidden="true"></i> Reschedule
+                                        </button>
+                                    <?php endif; ?>
 
                                     <?php if ($row['status'] === 'Pending'): ?>
 
@@ -760,7 +805,86 @@ $initials = function (string $name): string {
 
 </div><!-- /.admin-layout -->
 
+<!-- ── Reschedule dialog (one shared dialog, filled in per booking) ───── -->
+<dialog id="reschedDialog" class="resched-dialog">
+    <form method="POST" id="reschedForm">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="id" id="reschedId">
+        <input type="hidden" name="action" value="reschedule">
+
+        <h3><i class="fas fa-calendar-days" aria-hidden="true"></i> Reschedule booking <span id="reschedNum"></span></h3>
+        <p class="resched-sub" id="reschedService"></p>
+        <p class="resched-current">Current: <strong id="reschedCurrent"></strong></p>
+
+        <label for="reschedDate">New date <span class="req">*</span></label>
+        <input type="date" id="reschedDate" name="new_date" required min="<?= date('Y-m-d') ?>">
+
+        <div id="reschedSlotWrap" hidden>
+            <label for="reschedSlot">New time slot <span class="req">*</span></label>
+            <select id="reschedSlot" name="new_time">
+                <?php foreach (studio_time_slots() as $slot): ?>
+                    <option value="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div id="reschedTimeWrap" hidden>
+            <label for="reschedTime">New event time <span class="req">*</span></label>
+            <input type="time" id="reschedTime" name="new_time">
+        </div>
+
+        <label for="reschedReason">Reason for rescheduling <span class="req">*</span></label>
+        <textarea id="reschedReason" name="reason" rows="3" maxlength="500" required
+                  placeholder="e.g. Customer is sick / family emergency / venue not available"></textarea>
+        <small class="resched-note">The customer is notified in their booking chat (and by email if enabled). The down payment and booking status stay as they are.</small>
+
+        <div class="resched-actions">
+            <button type="button" class="btn" onclick="document.getElementById('reschedDialog').close()">Cancel</button>
+            <button type="submit" class="btn approve"><i class="fas fa-check" aria-hidden="true"></i> Save new schedule</button>
+        </div>
+    </form>
+</dialog>
+
+<style>
+    .resched-dialog { border: 1px solid #000; border-radius: 14px; padding: 22px 24px; width: min(460px, 92vw); }
+    .resched-dialog::backdrop { background: rgba(0,0,0,.45); }
+    .resched-dialog h3 { margin: 0 0 4px; font-size: 1.05rem; }
+    .resched-dialog .resched-sub { margin: 0; color: var(--bk-muted); font-size: .85rem; }
+    .resched-dialog .resched-current { margin: 8px 0 14px; font-size: .9rem; }
+    .resched-dialog label { display: block; margin: 12px 0 6px; font-weight: 600; font-size: .85rem; }
+    .resched-dialog input[type=date], .resched-dialog input[type=time], .resched-dialog select, .resched-dialog textarea {
+        width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #000; border-radius: 8px; font: inherit; background: #fff;
+    }
+    .resched-dialog .req { color: #d00000; }
+    .resched-dialog .resched-note { display: block; margin-top: 8px; color: var(--bk-muted); font-size: .78rem; }
+    .resched-dialog .resched-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+</style>
+
 <script>
+/* ── Reschedule dialog ──────────────────────────────────────────────────── */
+function openReschedule(btn) {
+    const dlg   = document.getElementById('reschedDialog');
+    const isStudio = btn.dataset.category === 'studio';
+
+    document.getElementById('reschedId').value = btn.dataset.id;
+    document.getElementById('reschedNum').textContent = '#' + btn.dataset.id;
+    document.getElementById('reschedService').textContent = btn.dataset.service;
+    document.getElementById('reschedCurrent').textContent =
+        btn.dataset.date + (btn.dataset.time ? ' · ' + btn.dataset.time : '');
+    document.getElementById('reschedDate').value = btn.dataset.date;
+    document.getElementById('reschedReason').value = '';
+
+    // Only one of the two "new_time" inputs may be enabled (and submitted).
+    const slotWrap = document.getElementById('reschedSlotWrap');
+    const timeWrap = document.getElementById('reschedTimeWrap');
+    const slot = document.getElementById('reschedSlot');
+    const time = document.getElementById('reschedTime');
+    slotWrap.hidden = !isStudio;  slot.disabled = !isStudio;  slot.required = isStudio;
+    timeWrap.hidden =  isStudio;  time.disabled =  isStudio;  time.required = !isStudio;
+    if (isStudio && btn.dataset.time) slot.value = btn.dataset.time;
+
+    dlg.showModal();
+}
+
 /* Mobile sidebar toggle */
 const toggle  = document.getElementById('sidebarToggle');
 const sidebar = document.getElementById('sidebar');

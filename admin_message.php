@@ -119,42 +119,125 @@ $csrf   = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
     .chat-topbar h1 { font-family: 'Poppins', serif; font-size: 1.1rem; margin: 4px 0 2px; }
     .chat-topbar .sub { color: #000000; font-size: .8rem; }
 
+    /* ── Chat box: same look as the customer's chat box ───────────────── */
     .chat-window {
-        background: #ffffff;
-        border: 1px solid #000000;
-        backdrop-filter: var(--blur);
-        -webkit-backdrop-filter: var(--blur);
-        border-radius: var(--radius-lg);
-        box-shadow: 0 1px 3px rgba(0,0,0,0.15);
         display: flex;
         flex-direction: column;
         height: 62vh;
         min-height: 400px;
         overflow: hidden;
+        background: var(--glass-bg);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border: 1px solid var(--glass-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
     }
 
-    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-    .chat-empty { margin: auto; text-align: center; color: #000000; font-size: .9rem; }
+    .chat-window-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 22px;
+        border-bottom: 1px solid var(--glass-border);
+        flex-shrink: 0;
+    }
+    .chat-window-head .bot-dot {
+        width: 8px; height: 8px;
+        border-radius: 50%;
+        background: var(--success);
+        box-shadow: 0 0 0 3px var(--success-bg);
+        flex-shrink: 0;
+    }
+    .chat-window-head span {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+    }
 
-    .bubble-row { display: flex; flex-direction: column; max-width: 78%; }
-    .bubble-row.mine { align-self: flex-end; align-items: flex-end; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+
+    .chat-empty {
+        margin: auto;
+        text-align: center;
+        color: var(--text-tertiary);
+        font-size: 0.9rem;
+        max-width: 340px;
+        line-height: 1.6;
+    }
+
+    .bubble-row { display: flex; flex-direction: column; max-width: 76%; animation: fadeInUp 0.3s var(--ease-out) both; }
+    .bubble-row.mine   { align-self: flex-end;   align-items: flex-end; }
     .bubble-row.theirs { align-self: flex-start; align-items: flex-start; }
 
-    .bubble-label { font-size: .68rem; color: #000000; margin-bottom: 3px; padding: 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+    .bubble-label {
+        font-size: 0.68rem;
+        color: var(--text-tertiary);
+        margin-bottom: 4px;
+        padding: 0 4px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 600;
+    }
 
-    .bubble { padding: 10px 14px; border-radius: 16px; font-size: .92rem; line-height: 1.45; word-wrap: break-word; white-space: pre-wrap; }
+    .bubble {
+        padding: 11px 16px;
+        border-radius: 18px;
+        font-size: 0.92rem;
+        line-height: 1.5;
+        word-wrap: break-word;
+        white-space: pre-wrap;
+    }
 
-    .bubble-row.mine .bubble { background: #ffffff; color: #000000; border-bottom-right-radius: 4px; }
-    .bubble-row.theirs .bubble { background: #ffffff; border: 1px solid #000000; color: #000000; border-bottom-left-radius: 4px; }
-    .bubble-row.bot .bubble { background: #ffffff; border: 1px solid #000000; }
+    /* Admin's own messages: solid dark fill */
+    .bubble-row.mine .bubble {
+        background: #0a0a0a;
+        color: #ffffff;
+        border-bottom-right-radius: 5px;
+        box-shadow: var(--shadow-sm);
+    }
 
-    .bubble-time { font-size: .65rem; color: #000000; margin-top: 3px; padding: 0 4px; }
+    /* Customer messages: quiet glass */
+    .bubble-row.theirs .bubble {
+        background: var(--glass-bg-strong);
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        border: 1px solid var(--glass-border);
+        color: #0a0a0a;
+        border-bottom-left-radius: 5px;
+    }
 
-    .chat-input-bar { display: flex; gap: 10px; padding: 14px 16px; border-top: 1px solid #000000; background: #ffffff; }
-    .chat-input-bar input[type=text] { flex: 1 1 auto; min-width: 0; padding: 12px 16px; border-radius: 999px; border: 1px solid #000000; background: #ffffff; color: #000000; font-size: .9rem; outline: none; }
-    .chat-input-bar input[type=text]:focus { border-color: #000000; }
-    .chat-input-bar button { border: none; border-radius: 999px; padding: 0 20px; background: #ffffff; color: #000000; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
-    .chat-input-bar button:hover { opacity: .88; }
+    /* AI assistant replies: soft accent tint */
+    .bubble-row.bot .bubble { background: var(--accent-glow-soft); border: 1px solid var(--accent-glow); }
+    .bubble-row.bot .bubble-label { color: var(--accent-dark); }
+    .bubble-row.bot .bubble-label::before {
+        content: '\f544'; /* fa-robot */
+        font-family: 'Font Awesome 6 Free';
+        font-weight: 900;
+        margin-right: 5px;
+    }
+
+    .bubble-time { font-size: 0.65rem; color: var(--text-tertiary); margin-top: 4px; padding: 0 4px; }
+
+    .chat-input-bar { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--glass-border); flex-shrink: 0; }
+    .chat-input-bar input[type=text] { flex: 1 1 auto; min-width: 0; padding: 12px 18px; border-radius: 999px; font-size: 0.9rem; }
+    .chat-input-bar button {
+        border: none;
+        border-radius: 999px;
+        padding: 0 22px;
+        background: #0a0a0a;
+        color: #ffffff;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.88rem;
+        flex-shrink: 0;
+        white-space: nowrap;
+        transition: transform 0.25s var(--ease-spring), opacity 0.2s var(--ease-out);
+    }
+    .chat-input-bar button:hover { transform: translateY(-2px); }
 
     /* ═══════════════ MOBILE ═══════════════ */
     @media (max-width: 640px) {
@@ -170,13 +253,14 @@ $csrf   = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
             border-radius: var(--radius-md);
         }
 
-        .chat-messages { padding: 14px; gap: 10px; }
-        .bubble-row { max-width: 88%; }
-        .bubble { font-size: .9rem; padding: 9px 12px; }
+        .chat-window-head { padding: 12px 16px; }
+        .chat-messages { padding: 16px; gap: 12px; }
+        .bubble-row { max-width: 86%; }
+        .bubble { font-size: 0.9rem; padding: 10px 14px; }
 
-        .chat-input-bar { padding: 10px 12px; gap: 8px; }
-        .chat-input-bar input[type=text] { padding: 11px 14px; font-size: 16px; }
-        .chat-input-bar button { padding: 0 16px; font-size: .85rem; }
+        .chat-input-bar { padding: 12px 14px; gap: 8px; }
+        .chat-input-bar input[type=text] { padding: 11px 16px; font-size: 16px; }
+        .chat-input-bar button { padding: 0 18px; font-size: 0.85rem; }
         .chat-input-bar button span { display: none; }
     }
 </style>
@@ -194,6 +278,10 @@ $csrf   = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
     </div>
 
     <div class="chat-window">
+        <div class="chat-window-head">
+            <span class="bot-dot" aria-hidden="true"></span>
+            <span>Chatting with <?= htmlspecialchars($booking['full_name']) ?></span>
+        </div>
         <div class="chat-messages" id="chatMessages">
             <?php if (empty($thread)): ?>
                 <p class="chat-empty" id="chatEmptyMsg">No messages yet in this conversation.</p>
@@ -205,7 +293,7 @@ $csrf   = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
                     ?>
                     <div class="bubble-row <?= $rowClass ?>">
                         <span class="bubble-label"><?= htmlspecialchars($label) ?></span>
-                        <div class="bubble"><?= nl2br(htmlspecialchars($m['text'])) ?></div>
+                        <div class="bubble"><?= htmlspecialchars($m['text']) ?></div>
                         <span class="bubble-time"><?= date('g:i A · M j', strtotime($m['created_at'])) ?></span>
                     </div>
                 <?php endforeach; ?>
@@ -260,7 +348,7 @@ function renderThread(thread) {
 
         const bubble = document.createElement('div');
         bubble.className = 'bubble';
-        bubble.innerHTML = escapeHtml(m.text).replace(/\n/g, '<br>');
+        bubble.textContent = m.text; // .bubble is white-space: pre-wrap, so newlines already show
 
         const time = document.createElement('span');
         time.className = 'bubble-time';

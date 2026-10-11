@@ -202,6 +202,27 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $reception          = trim($_POST['reception'] ?? '');
         $prenup_info        = trim($_POST['prenup_info'] ?? '');
 
+        // Address is required for wedding/event bookings (browser "required"
+        // can be bypassed, so it is enforced here too).
+        $needs_church_recept = !in_array($service_name, ['Diamond Package', 'Pearl Package', 'Amethyst Package'], true);
+        $is_debut = in_array($service_name, ['Gen Z', 'Gen Alpha', 'Gen Beta'], true);
+        if ($is_debut) {
+            // Debut bookings only collect date, time, location, phone and notes.
+            $client_address = null; $coordination_name = null; $event_type = null;
+            $church = null; $reception = null; $prenup_info = null;
+        }
+        $missing = null;
+        if ($is_debut) { /* nothing extra is required for debut */ }
+        elseif ($client_address === '')                         $missing = 'your address';
+        elseif ($event_type === '')                             $missing = 'the event';
+        elseif ($needs_church_recept && $church === '')         $missing = 'the church';
+        elseif ($needs_church_recept && $reception === '')      $missing = 'the reception venue';
+        if ($missing !== null) {
+            $_SESSION['booking_error'] = "❌ Please enter $missing.";
+            header("Location: book.php?service=" . urlencode($service_name));
+            exit();
+        }
+
         $shoot_type = null; $celebrant_name = null; $celebrant_nickname = null;
         $family_count = null; $celebrant_birthday = null; $theme = null;
 

@@ -7,6 +7,10 @@ require_once __DIR__ . '/downpayment_helpers.php';
 expire_overdue_downpayments($conn);
 
 if (!isset($_SESSION['user']) && empty($_SESSION['guest'])) {
+    // Remember exactly which service (and date) they asked for, so that after
+    // they log in / sign up / continue as guest we send them straight back here.
+    require_once __DIR__ . '/auth_redirect.php';
+    remember_post_login_redirect($_SERVER['REQUEST_URI'] ?? 'book.php');
     header("Location: login.php");
     exit();
 }
@@ -17,6 +21,16 @@ if (!isset($_SESSION['user']) && empty($_SESSION['guest'])) {
 $displayName = $_SESSION['user']['full_name'] ?? $_SESSION['guest_name'] ?? 'Guest';
 
 $service = htmlspecialchars($_GET['service'] ?? 'Selected Service');
+
+// Prenup / portrait packages have no church or reception, so those two fields
+// are only required for the other wedding & event packages.
+$prenupPackages    = ['Diamond Package', 'Pearl Package', 'Amethyst Package'];
+
+// Debut packages only need date, time, location, contact number and notes -
+// none of the wedding-specific fields (address, coordinator, church, ...).
+$debutPackages = ['Gen Z', 'Gen Alpha', 'Gen Beta'];
+$isDebut       = in_array($_GET['service'] ?? '', $debutPackages, true);
+$needsChurchRecept = !in_array($_GET['service'] ?? '', $prenupPackages, true);
 
 $prices = [
     // Wedding photo & video packages
@@ -157,7 +171,7 @@ $studio_slots_json     = json_encode($studio_slots);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Book a Session — Rewind Studio</title>
-    <link rel="stylesheet" href="bookingv2.css?v=2">
+    <link rel="stylesheet" href="bookingv2.css?v=5">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
         /* ── Non-refundable down payment notice ── */
@@ -166,7 +180,7 @@ $studio_slots_json     = json_encode($studio_slots);
             gap: 10px;
             align-items: flex-start;
             padding: 12px 14px;
-            margin: 4px 0 10px;
+            margin: 0;
             background: #fff8e1;
             border: 1px solid #000;
             border-radius: 10px;
@@ -178,7 +192,7 @@ $studio_slots_json     = json_encode($studio_slots);
             display: flex;
             gap: 8px;
             align-items: flex-start;
-            margin-bottom: 14px;
+            margin: 0;
             font-size: .9rem;
             cursor: pointer;
         }
@@ -186,7 +200,7 @@ $studio_slots_json     = json_encode($studio_slots);
 
         /* ── Required-field marker ── */
         .req { color: #d00000; font-weight: 700; }
-        .req-legend { font-size: .85rem; margin: 0 0 12px; opacity: .8; }
+        .req-legend { font-size: .85rem; margin: 0; opacity: .8; }
     </style>
 </head>
 <body>
@@ -250,7 +264,7 @@ $studio_slots_json     = json_encode($studio_slots);
 
     <div class="booking-shell">
 
-        <!-- ═══ LEFT: calendar + time ═══ -->
+        <!-- ═══ LEFT: calendar + time + process + notes ═══ -->
         <div class="booking-col booking-col--left">
 
             <p class="req-legend"><span class="req" aria-hidden="true">*</span> Required field</p>
@@ -302,7 +316,7 @@ $studio_slots_json     = json_encode($studio_slots);
             <?php else: ?>
             <div class="form-group">
                 <label for="event_time">
-                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i>Wedding Time<span class="req" aria-hidden="true"> *</span>
+                    <i class="fas fa-clock" style="color: #000000;margin-right:6px;"></i><?= $isDebut ? 'Event Time' : 'Wedding Time' ?><span class="req" aria-hidden="true"> *</span>
                 </label>
                 <input
                     type="time"
@@ -313,9 +327,43 @@ $studio_slots_json     = json_encode($studio_slots);
             </div>
             <?php endif; ?>
 
-        </div>
+            <!-- ═══ Booking process (moved from right column) ═══ -->
+            <div class="process-card">
+                <h3>Booking process</h3>
 
-        <!-- ═══ RIGHT: summary, process, details ═══ -->
+                <div class="step">
+                    <div class="step-num">1</div>
+                    Submit your booking request below
+                </div>
+                <div class="step">
+                    <div class="step-num">2</div>
+                    Wait for admin review and approval
+                </div>
+                <div class="step">
+                    <div class="step-num">3</div>
+                    Pay the required 30% down payment (non-refundable)
+                </div>
+                <div class="step">
+                    <div class="step-num">4</div>
+                    Your session is confirmed — we'll see you there!
+                </div>
+            </div>
+
+            <!-- ═══ Additional notes (moved from right column) ═══ -->
+            <div class="form-group notes-group">
+                <label for="notes">
+                    <i class="fas fa-pen-to-square" style="color: #000000;margin-right:6px;"></i>Additional Notes
+                </label>
+                <textarea
+                    id="notes"
+                    name="notes"
+                    rows="4"
+                    placeholder="Tell us more about your event — theme, special requests, etc."></textarea>
+            </div>
+
+        </div><!-- /.booking-col--left -->
+
+        <!-- ═══ RIGHT: summary + details ═══ -->
         <div class="booking-col booking-col--right">
 
             <div class="summary-card">
@@ -345,159 +393,139 @@ $studio_slots_json     = json_encode($studio_slots);
                 </small>
             </div>
 
-            <div class="process-card">
-                <h3>Booking process</h3>
+            <h3 class="section-title">Your Details</h3>
 
-                <div class="step">
-                    <div class="step-num">1</div>
-                    Submit your booking request below
+            <?php
+            // Contact number field (same markup for every booking type).
+            ob_start(); ?>
+                <div class="form-group">
+                    <label for="phone_display">
+                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number<span class="req" aria-hidden="true"> *</span>
+                    </label>
+                    <div class="phone-field" id="phoneField">
+                        <span class="phone-prefix"><i class="fas fa-phone-flip" aria-hidden="true"></i>+63</span>
+                        <input type="tel" id="phone_display" class="phone-input" inputmode="numeric"
+                               autocomplete="tel-national" maxlength="12" placeholder="917 123 4567"
+                               aria-describedby="phoneHint" required>
+                        <i class="fas phone-status-icon" id="phoneStatusIcon" aria-hidden="true"></i>
+                    </div>
+                    <small class="field-hint" id="phoneHint">We'll only use this to reach you about your booking.</small>
+                    <input type="hidden" id="phone" name="phone">
                 </div>
-                <div class="step">
-                    <div class="step-num">2</div>
-                    Wait for admin review and approval
-                </div>
-                <div class="step">
-                    <div class="step-num">3</div>
-                    Pay the required 30% down payment (non-refundable)
-                </div>
-                <div class="step">
-                    <div class="step-num">4</div>
-                    Your session is confirmed — we'll see you there!
-                </div>
-            </div>
+            <?php $phoneGroup = ob_get_clean(); ?>
 
             <?php if ($is_studio): ?>
             <!-- ═══ STUDIO SHOOT FIELDS ═══ -->
             <input type="hidden" id="location" name="location" value="Rewind Studio and Prints — main studio">
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="phone_display">
-                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number<span class="req" aria-hidden="true"> *</span>
-                    </label>
-                    <div class="phone-field" id="phoneField">
-                        <span class="phone-prefix"><i class="fas fa-phone-flip" aria-hidden="true"></i>+63</span>
-                        <input type="tel" id="phone_display" class="phone-input" inputmode="numeric"
-                               autocomplete="tel-national" maxlength="12" placeholder="917 123 4567"
-                               aria-describedby="phoneHint" required>
-                        <i class="fas phone-status-icon" id="phoneStatusIcon" aria-hidden="true"></i>
+            <div class="field-section">
+                <h4 class="field-section-title">Contact &amp; Session</h4>
+                <div class="form-row">
+                    <?= $phoneGroup ?>
+                    <div class="form-group">
+                        <label for="shoot_type"><i class="fas fa-camera" style="color:#000000;margin-right:6px;"></i>Shoot Type<span class="req" aria-hidden="true"> *</span></label>
+                        <input type="text" id="shoot_type" name="shoot_type" placeholder="e.g. Pre-Debut, Family, Maternity" required>
                     </div>
-                    <small class="field-hint" id="phoneHint">We'll only use this to reach you about your booking.</small>
-                    <input type="hidden" id="phone" name="phone">
-                </div>
-
-                <div class="form-group">
-                    <label for="shoot_type"><i class="fas fa-camera" style="color:#000000;margin-right:6px;"></i>Shoot Type<span class="req" aria-hidden="true"> *</span></label>
-                    <input type="text" id="shoot_type" name="shoot_type" placeholder="e.g. Pre-Debut, Family, Maternity" required>
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="celebrant_name">Name of Celebrant</label>
-                    <input type="text" id="celebrant_name" name="celebrant_name" placeholder="Full name (if applicable)">
-                </div>
-                <div class="form-group">
-                    <label for="celebrant_nickname">Nickname of Celebrant</label>
-                    <input type="text" id="celebrant_nickname" name="celebrant_nickname" placeholder="Nickname">
+            <div class="field-section">
+                <h4 class="field-section-title">Celebrant</h4>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="celebrant_name">Name of Celebrant</label>
+                        <input type="text" id="celebrant_name" name="celebrant_name" placeholder="Full name (if applicable)">
+                    </div>
+                    <div class="form-group">
+                        <label for="celebrant_nickname">Nickname of Celebrant</label>
+                        <input type="text" id="celebrant_nickname" name="celebrant_nickname" placeholder="Nickname">
+                    </div>
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="family_count">Total # of People<?= $appliesExtraFee ? ' (up to 5 included)' : '' ?><?= $appliesExtraFee ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
-                    <input type="number" id="family_count" name="family_count" min="1" placeholder="e.g. 4"<?= $appliesExtraFee ? ' required' : '' ?>>
-                    <?php if ($appliesExtraFee): ?>
-                    <small class="field-hint">Extra person: +₱100 each beyond 5. 3 years old and below shoot free.</small>
-                    <?php else: ?>
-                    <small class="field-hint">No extra-person fee for Studio Rental.</small>
+            <div class="field-section">
+                <h4 class="field-section-title">Session Details</h4>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="family_count">Total # of People<?= $appliesExtraFee ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
+                        <input type="number" id="family_count" name="family_count" min="1" placeholder="e.g. 4"<?= $appliesExtraFee ? ' required' : '' ?>>
+                        <?php if ($appliesExtraFee): ?>
+                        <small class="field-hint">Up to 5 included. Extra person: +₱100 each beyond 5. 3 years old and below shoot free.</small>
+                        <?php else: ?>
+                        <small class="field-hint">No extra-person fee for Studio Rental.</small>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($show_birthday_field): ?>
+                    <div class="form-group">
+                        <label for="celebrant_birthday">Birthday</label>
+                        <input type="date" id="celebrant_birthday" name="celebrant_birthday">
+                    </div>
                     <?php endif; ?>
                 </div>
-                <?php if ($show_birthday_field): ?>
                 <div class="form-group">
-                    <label for="celebrant_birthday">Birthday</label>
-                    <input type="date" id="celebrant_birthday" name="celebrant_birthday">
+                    <label for="theme"><i class="fas fa-palette" style="color:#000000;margin-right:6px;"></i>Theme</label>
+                    <input type="text" id="theme" name="theme" placeholder="e.g. Rustic, Pastel, Studio Classic">
                 </div>
-                <?php endif; ?>
-            </div>
-
-            <div class="form-group">
-                <label for="theme"><i class="fas fa-palette" style="color:#000000;margin-right:6px;"></i>Theme</label>
-                <input type="text" id="theme" name="theme" placeholder="e.g. Rustic, Pastel, Studio Classic">
             </div>
 
             <?php else: ?>
-            <!-- ═══ WEDDING / EVENT FIELDS ═══ -->
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="location">
-                        <i class="fas fa-location-dot" style="color: #000000;margin-right:6px;"></i>Venue / Address<span class="req" aria-hidden="true"> *</span>
-                    </label>
-                    <input type="text" id="location" name="location" placeholder="Enter the venue or address" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="phone_display">
-                        <i class="fas fa-phone" style="color: #000000;margin-right:6px;"></i>Contact Number<span class="req" aria-hidden="true"> *</span>
-                    </label>
-                    <div class="phone-field" id="phoneField">
-                        <span class="phone-prefix"><i class="fas fa-phone-flip" aria-hidden="true"></i>+63</span>
-                        <input type="tel" id="phone_display" class="phone-input" inputmode="numeric"
-                               autocomplete="tel-national" maxlength="12" placeholder="917 123 4567"
-                               aria-describedby="phoneHint" required>
-                        <i class="fas phone-status-icon" id="phoneStatusIcon" aria-hidden="true"></i>
+            <!-- ═══ WEDDING / DEBUT / EVENT FIELDS ═══ -->
+            <div class="field-section">
+                <h4 class="field-section-title">Venue &amp; Contact</h4>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="location">
+                            <i class="fas fa-location-dot" style="color: #000000;margin-right:6px;"></i><?= $isDebut ? 'Event Location' : 'Venue / Address' ?><span class="req" aria-hidden="true"> *</span>
+                        </label>
+                        <input type="text" id="location" name="location" placeholder="Enter the venue or address" required>
                     </div>
-                    <small class="field-hint" id="phoneHint">We'll only use this to reach you about your booking.</small>
-                    <input type="hidden" id="phone" name="phone">
+                    <?= $phoneGroup ?>
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="client_address">Address</label>
-                    <input type="text" id="client_address" name="client_address" placeholder="Your home address">
-                </div>
-                <div class="form-group">
-                    <label for="coordination_name">Coordination Name <span style="font-weight:400;">(if booked through a coordinator)</span></label>
-                    <input type="text" id="coordination_name" name="coordination_name" placeholder="Optional">
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="event_type">Event</label>
-                    <input type="text" id="event_type" name="event_type" placeholder="e.g. Ceremony &amp; Reception">
-                </div>
-                <div class="form-group">
-                    <label for="church">Church</label>
-                    <input type="text" id="church" name="church" placeholder="Church name">
+            <?php if (!$isDebut): ?>
+            <div class="field-section">
+                <h4 class="field-section-title">Client Details</h4>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="client_address">Address<span class="req" aria-hidden="true"> *</span></label>
+                        <input type="text" id="client_address" name="client_address" placeholder="Your home address" maxlength="255" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="coordination_name">Coordination Name <span style="font-weight:400;">(if you already have a wedding coordinator)</span></label>
+                        <input type="text" id="coordination_name" name="coordination_name" placeholder="Coordinator's name (optional)" maxlength="255">
+                    </div>
                 </div>
             </div>
 
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="reception">Reception</label>
-                    <input type="text" id="reception" name="reception" placeholder="Reception venue">
+            <div class="field-section">
+                <h4 class="field-section-title">Event Details</h4>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="event_type">Event<span class="req" aria-hidden="true"> *</span></label>
+                        <input type="text" id="event_type" name="event_type" placeholder="e.g. Ceremony &amp; Reception" maxlength="255" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="church">Church<?= $needsChurchRecept ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
+                        <input type="text" id="church" name="church" placeholder="Church name" maxlength="255"<?= $needsChurchRecept ? ' required' : '' ?>>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="prenup_info">Prenup (if any)</label>
-                    <input type="text" id="prenup_info" name="prenup_info" placeholder="Date/location, if you have one booked">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reception">Reception<?= $needsChurchRecept ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
+                        <input type="text" id="reception" name="reception" placeholder="Reception venue" maxlength="255"<?= $needsChurchRecept ? ' required' : '' ?>>
+                    </div>
+                    <div class="form-group">
+                        <label for="prenup_info">Prenup (if any)</label>
+                        <input type="text" id="prenup_info" name="prenup_info" placeholder="Date/location, if you have one booked">
+                    </div>
                 </div>
             </div>
+            <?php endif; /* !$isDebut */ ?>
             <?php endif; ?>
 
-            <div class="form-group">
-                <label for="notes">
-                    <i class="fas fa-pen-to-square" style="color: #000000;margin-right:6px;"></i>Additional Notes
-                </label>
-                <textarea
-                    id="notes"
-                    name="notes"
-                    rows="4"
-                    placeholder="Tell us more about your event — theme, special requests, etc."></textarea>
-            </div>
-
             <!-- ═══ Non-refundable down payment notice + acknowledgment ═══ -->
+            <div class="submit-block">
             <div class="refund-notice" role="note">
                 <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
                 <div>
@@ -514,8 +542,9 @@ $studio_slots_json     = json_encode($studio_slots);
             <button type="submit" class="glass-btn">
                 <i class="fas fa-paper-plane" style="margin-right:8px;"></i>Submit Booking Request
             </button>
+            </div><!-- /.submit-block -->
 
-        </div>
+        </div><!-- /.booking-col--right -->
 
     </div>
 </form>

@@ -28,6 +28,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
+require_once __DIR__ . '/auth_redirect.php';
 include("db.php");
 
 // ── Standard username/password login ──────────────────────────────────────────
@@ -50,7 +51,9 @@ if (!empty($_POST['username']) && !empty($_POST['password'])) {
                 'email'     => $row['email'],
             ];
             $_SESSION['login_success'] = "Welcome back, " . htmlspecialchars($row['full_name']) . "!";
-            header("Location: dashboard.php");
+            // If they were bounced here from a service they wanted to book,
+            // take them back to it; otherwise the normal dashboard.
+            header("Location: " . pop_post_login_redirect('dashboard.php'));
             exit();
         } else {
             $_SESSION['login_error'] = "Invalid password!";

@@ -662,7 +662,7 @@ function render_package_card(array $pkg, bool $loggedIn): void {
                 Book Appointment
             </a>
         <?php else: ?>
-            <a href="login.php" class="btn">Login to Book</a>
+            <a href="book.php?service=<?= urlencode($pkg['name']) ?>" class="btn">Login to Book</a>
         <?php endif; ?>
 
     </div>
@@ -716,7 +716,7 @@ function render_alacarte_card(array $item, bool $loggedIn): void {
                 Book Appointment
             </a>
         <?php else: ?>
-            <a href="login.php" class="btn">Login to Book</a>
+            <a href="book.php?service=<?= urlencode($item['name']) ?>" class="btn">Login to Book</a>
         <?php endif; ?>
     </div>
     <?php
@@ -799,7 +799,7 @@ $loggedIn = isset($_SESSION['user']);
                 <?php if ($loggedIn): ?>
                     <a href="book.php?service=<?= urlencode('Family Shoot — ' . $fam['name']) ?>" class="btn">Book Appointment</a>
                 <?php else: ?>
-                    <a href="login.php" class="btn">Login to Book</a>
+                    <a href="book.php?service=<?= urlencode('Family Shoot — ' . $fam['name']) ?>" class="btn">Login to Book</a>
                 <?php endif; ?>
             </div>
             <?php endforeach; ?>

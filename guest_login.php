@@ -21,6 +21,7 @@
  */
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
+require_once __DIR__ . '/auth_redirect.php';
 
 // ── CSRF check ──────────────────────────────────────────────────────────
 if (
@@ -126,5 +127,5 @@ $_SESSION['user'] = [
 // Rotate the CSRF token now that the session id changed.
 $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-header("Location: index.php");
+header("Location: " . pop_post_login_redirect('index.php'));
 exit();

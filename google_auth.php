@@ -14,6 +14,7 @@
 // ── Session hardening ──────────────────────────────────────────────────────
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
+require_once __DIR__ . '/auth_redirect.php';
 
 require_once 'db.php';          // provides $conn (mysqli)
 require_once 'google_config.php';
@@ -276,7 +277,7 @@ try {
     // Rotate CSRF token after login
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-    header('Location: ' . GOOGLE_LOGIN_SUCCESS_URL);
+    header('Location: ' . pop_post_login_redirect(GOOGLE_LOGIN_SUCCESS_URL));
     exit();
 
 } catch (RuntimeException $e) {
