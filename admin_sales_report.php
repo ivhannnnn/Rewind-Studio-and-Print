@@ -26,43 +26,70 @@ $biz_contact = "Tel: 0912-345-6789  |  rewindstudio@email.com";
 /* ── Name printed under "prepared by" on the signature line ───────────── */
 $prepared_by = "Ivhan Jedd A. Alias";
 
-/* ── What counts as a sale? ──────────────────────────────────────────────
-   Follows the booking flow used in admin_bookings.php / admin_payments.php:
-     Pending / Approved + payment not verified  -> nothing yet
-     Payment_status = 'Paid' (down payment OK)  -> down payment only
-     + balance_status = 'Paid' (verified)       -> down payment + remaining
-                                                   balance (= full price)
-     Status = 'Completed' (Finish Event)        -> full package price
-     Status = 'Cancelled' + Paid                -> down payment only
-                                                   (non-refundable, so kept)
-     Rejected / Cancelled without payment       -> nothing ────────────────── */
-/* Verified remaining-balance payment (package price − down payment). Only
-   counts once the admin has approved the balance receipt, and never on a
-   booking whose down payment itself isn't verified. */
-function balance_paid_amount(array $row): float {
-    $status = strtolower(trim($row['status'] ?? ''));
-    $pay    = strtolower(trim($row['payment_status'] ?? ''));
-    $bal    = strtolower(trim($row['balance_status'] ?? ''));
-    if ($bal !== 'paid' || $pay !== 'paid') return 0.0;
-    if (in_array($status, ['rejected', 'cancelled'], true)) return 0.0;
-    return max(0.0, (float) $row['package_price'] - (float) ($row['down_payment'] ?? 0));
+/* ── What counts as a sale, and WHEN? ────────────────────────────────────
+   Money is recorded on the date it was actually approved by an admin, not
+   on the booking's event_date — a shoot booked for next month but paid
+   today is this month's sale. Each booking can produce up to two revenue
+   entries, each dated by its own approval timestamp:
+     Down payment  -> recognized on approved_at,      once payment_status = 'Paid'
+     Remaining bal -> recognized on balance_paid_at,  once balance_status = 'Paid'
+                      (or on completed_at if the admin hit "Finish Event"
+                      without a formally verified balance receipt)
+     Cancelled + Paid down payment -> down payment entry only (non-refundable)
+     Rejected, or unpaid           -> no entries ──────────────────────────── */
+function in_report_period(?string $datetime, string $period_start, string $period_end): bool {
+    if (empty($datetime)) return false;
+    $day = substr($datetime, 0, 10);
+    return $day >= $period_start && $day <= $period_end;
 }
-function sales_amount(array $row): float {
-    $status = strtolower(trim($row['status'] ?? ''));
-    $pay    = strtolower(trim($row['payment_status'] ?? ''));
 
-    if ($status === 'rejected') return 0.0;
+/* Builds one entry per recognized payment (down payment and/or remaining
+   balance), each carrying its own recognition date, so a single booking
+   can land in two different reporting periods. */
+function build_revenue_entries(array $rows, string $period_start, string $period_end): array {
+    $entries = [];
+    foreach ($rows as $row) {
+        $status = strtolower(trim($row['status'] ?? ''));
+        $pay    = strtolower(trim($row['payment_status'] ?? ''));
+        $bal    = strtolower(trim($row['balance_status'] ?? ''));
+        if ($status === 'rejected') continue;
 
-    if ($status === 'cancelled') {
-        return ($pay === 'paid') ? (float) ($row['down_payment'] ?? 0) : 0.0;
+        $down_payment = (float) ($row['down_payment'] ?? 0);
+        $package      = (float) ($row['package_price'] ?? 0);
+
+        if ($pay === 'paid' && in_report_period($row['approved_at'] ?? null, $period_start, $period_end)) {
+            $entries[] = [
+                'row'    => $row,
+                'kind'   => 'down',
+                'date'   => substr($row['approved_at'], 0, 10),
+                'amount' => $down_payment,
+            ];
+        }
+
+        if ($status === 'cancelled' || $pay !== 'paid') continue; // non-refundable down payment only, no balance leg
+
+        if ($bal === 'paid') {
+            if (in_report_period($row['balance_paid_at'] ?? null, $period_start, $period_end)) {
+                $entries[] = [
+                    'row'    => $row,
+                    'kind'   => 'balance',
+                    'date'   => substr($row['balance_paid_at'], 0, 10),
+                    'amount' => max(0.0, $package - $down_payment),
+                ];
+            }
+        } elseif ($status === 'completed') {
+            if (in_report_period($row['completed_at'] ?? null, $period_start, $period_end)) {
+                $entries[] = [
+                    'row'    => $row,
+                    'kind'   => 'balance',
+                    'date'   => substr($row['completed_at'], 0, 10),
+                    'amount' => max(0.0, $package - $down_payment),
+                ];
+            }
+        }
     }
-
-    if ($status === 'completed') return (float) $row['package_price'];
-    if ($pay === 'paid')         return (float) ($row['down_payment'] ?? 0) + balance_paid_amount($row);
-    return 0.0;
-}
-function counts_as_revenue(array $row): bool {
-    return sales_amount($row) > 0;
+    usort($entries, fn($a, $b) => $a['date'] <=> $b['date']);
+    return $entries;
 }
 
 /* ── Single month vs. custom date range ──────────────────────────────────
@@ -98,18 +125,25 @@ if ($is_range) {
     $is_current_month = ($month_param === date('Y-m'));
 }
 
-/* ── Pull every booking whose event falls in the selected period ────────── */
+/* ── Pull every booking with a payment approved in the selected period ───
+   Candidates are widened with an OR per leg (down payment / balance /
+   force-completed) so a booking approved on one date and balance-verified
+   on another still surfaces for either period; build_revenue_entries()
+   below does the exact per-leg date check. ─────────────────────────────── */
 $stmt = $conn->prepare("
     SELECT b.*, u.full_name, u.email
     FROM   bookings b
     JOIN   users    u ON b.user_id = u.id
-    WHERE  b.event_date BETWEEN ? AND ?
+    WHERE  (LOWER(TRIM(b.payment_status)) = 'paid' AND DATE(b.approved_at) BETWEEN ? AND ?)
+       OR  (LOWER(TRIM(b.balance_status)) = 'paid' AND DATE(b.balance_paid_at) BETWEEN ? AND ?)
+       OR  (LOWER(TRIM(b.status)) = 'completed'    AND DATE(b.completed_at) BETWEEN ? AND ?)
     ORDER  BY b.event_date ASC, b.event_time ASC
 ");
-$stmt->bind_param('ss', $period_start, $period_end);
+$stmt->bind_param('ssssss', $period_start, $period_end, $period_start, $period_end, $period_start, $period_end);
 $stmt->execute();
-$period_rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$all_bookings_in_period = count($period_rows);
+$period_rows     = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$revenue_entries = build_revenue_entries($period_rows, $period_start, $period_end);
+$entry_count     = count($revenue_entries);
 
 /* ── Bucket revenue per calendar day (month mode only) + running totals ─── */
 if (!$is_range) {
@@ -118,19 +152,16 @@ if (!$is_range) {
 }
 $total_revenue    = 0.0;
 $total_down       = 0.0;
-$counted_bookings = 0;
-foreach ($period_rows as $row) {
-    if (counts_as_revenue($row)) {
-        $price = sales_amount($row);
-        $down  = (float) $row['down_payment'];
-        $total_revenue    += $price;
-        $total_down       += $down;
-        $counted_bookings += 1;
-        if (!$is_range) {
-            $day = (int) date('j', strtotime($row['event_date']));
-            $day_revenue[$day] += $price;
-            $day_count[$day]   += 1;
-        }
+$counted_bookings = count(array_unique(array_map(fn($e) => $e['row']['id'], $revenue_entries)));
+foreach ($revenue_entries as $entry) {
+    $total_revenue += $entry['amount'];
+    if ($entry['kind'] === 'down') {
+        $total_down += $entry['amount'];
+    }
+    if (!$is_range) {
+        $day = (int) substr($entry['date'], 8, 2);
+        $day_revenue[$day] += $entry['amount'];
+        $day_count[$day]   += 1;
     }
 }
 
@@ -501,36 +532,36 @@ $to_label   = date('M j, Y', strtotime($period_end));
             </a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
-                <?php if ($pending_bookings > 0): ?>
-                    <span class="badge" aria-label="<?= $pending_bookings ?> pending">
-                        <?= $pending_bookings ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="pending_bookings" aria-label="<?= $pending_bookings ?> pending"<?= $pending_bookings > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_bookings ?>
+                </span>
             </a>
             <a href="admin_payments.php">
                 <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
+                <span class="badge" data-badge="pending_payments" aria-label="<?= $pending_payments ?> pending verification"<?= $pending_payments > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_payments ?>
+                </span>
             </a>
             <a href="admin_messages.php">
                 <i class="fas fa-envelope" aria-hidden="true"></i><span>Messages</span>
-                <?php if ($unread_messages > 0): ?>
-                    <span class="badge" aria-label="<?= $unread_messages ?> unread">
-                        <?= $unread_messages ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="unread_messages" aria-label="<?= $unread_messages ?> unread"<?= $unread_messages > 0 ? '' : ' hidden' ?>>
+                    <?= $unread_messages ?>
+                </span>
             </a>
             <a href="admin_users.php">
                 <i class="fas fa-users" aria-hidden="true"></i><span>Users</span>
+                <span class="badge" data-badge="new_users_count" aria-label="<?= $new_users_count ?> new"<?= $new_users_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_users_count ?>
+                </span>
             </a>
             <a href="admin_sales_report.php"  class="active">
                 <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span>
             </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
-                <?php if ($new_contact_count > 0): ?>
-                    <span class="badge" aria-label="<?= $new_contact_count ?> new">
-                        <?= $new_contact_count ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_contact_count ?>
+                </span>
             </a>
             <a href="logout.php" class="nav-logout">
                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span>
@@ -665,18 +696,19 @@ $to_label   = date('M j, Y', strtotime($period_end));
                 &nbsp; To: <?= htmlspecialchars($to_label, ENT_QUOTES, 'UTF-8') ?>
             </p>
             <p class="sales-note" style="font-size:0.78rem; margin:0 0 10px 0; color:#000000;">
-                Package Price is the full price of the booking. Payments is what is recorded as sales:
-                the down payment once it is verified (Paid), plus the remaining balance once that is verified too,
-                or the full package price once the event is marked Completed.
-                Cancelled bookings with a verified down payment are included at the down payment amount, since it is non-refundable.
-                Dimmed rows are not counted yet.
+                Each row is money as of the date an admin approved it, not the event date:
+                the down payment on the date it was verified, and the remaining balance on the
+                date that receipt was verified (or on the date the event was marked Completed, if
+                the balance was never formally verified). A booking can appear twice if its down
+                payment and balance were approved in different periods.
+                Cancelled bookings keep their verified down payment, since it is non-refundable.
             </p>
-            <?php if ($all_bookings_in_period > 0): ?>
+            <?php if ($entry_count > 0): ?>
             <div class="table-shell">
                 <table class="sales-table">
                     <thead>
                         <tr>
-                            <th>Date</th>
+                            <th>Date Approved</th>
                             <th>Type</th>
                             <th style="text-align:right;">Package Price</th>
                             <th style="text-align:right;">Down Payment</th>
@@ -685,16 +717,14 @@ $to_label   = date('M j, Y', strtotime($period_end));
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($period_rows as $row):
-                            $counted = counts_as_revenue($row);
-                        ?>
-                        <tr class="<?= $counted ? '' : 'not-counted' ?>">
-                            <td><?= htmlspecialchars(date('M j, Y', strtotime($row['event_date'])), ENT_QUOTES, 'UTF-8') ?></td>
+                        <?php foreach ($revenue_entries as $entry): $row = $entry['row']; ?>
+                        <tr>
+                            <td><?= htmlspecialchars(date('M j, Y', strtotime($entry['date'])), ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars($type_cell($row), ENT_QUOTES, 'UTF-8') ?></td>
                             <td style="text-align:right;"><?= $peso($row['package_price']) ?></td>
-                            <td style="text-align:right;"><?= $peso($row['down_payment']) ?></td>
-                            <td style="text-align:right;"><?= $peso(balance_paid_amount($row)) ?></td>
-                            <td style="text-align:right;"><?= $peso(sales_amount($row)) ?></td>
+                            <td style="text-align:right;"><?= $entry['kind'] === 'down' ? $peso($entry['amount']) : '—' ?></td>
+                            <td style="text-align:right;"><?= $entry['kind'] === 'balance' ? $peso($entry['amount']) : '—' ?></td>
+                            <td style="text-align:right;"><?= $peso($entry['amount']) ?></td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -709,20 +739,17 @@ $to_label   = date('M j, Y', strtotime($period_end));
             <?php else: ?>
                 <div class="empty-state">
                     <i class="fas fa-calendar-xmark" style="font-size:2.2rem;margin-bottom:12px;opacity:.3;display:block;"></i>
-                    No bookings scheduled in <?= htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8') ?>.
+                    No sales approved in <?= htmlspecialchars($period_label, ENT_QUOTES, 'UTF-8') ?>.
                 </div>
             <?php endif; ?>
         </section>
-        <!-- Print-only plain DATE / DOWN PAYMENT / PAYMENTS table (only counted bookings) -->
+        <!-- Print-only plain DATE / DOWN PAYMENT / PAYMENTS table -->
         <div class="print-detail-list">
-            <?php
-                $print_rows = array_filter($period_rows, fn($row) => counts_as_revenue($row));
-            ?>
-            <?php if (count($print_rows) > 0): ?>
+            <?php if ($entry_count > 0): ?>
             <table class="print-table">
                 <thead>
                     <tr>
-                        <th>DATE</th>
+                        <th>DATE APPROVED</th>
                         <th>TYPE</th>
                         <th class="amount-col">package price</th>
                         <th class="amount-col">down payment</th>
@@ -731,14 +758,14 @@ $to_label   = date('M j, Y', strtotime($period_end));
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($print_rows as $row): ?>
+                    <?php foreach ($revenue_entries as $entry): $row = $entry['row']; ?>
                     <tr>
-                        <td><?= htmlspecialchars(date('M j, Y', strtotime($row['event_date'])), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars(date('M j, Y', strtotime($entry['date'])), ENT_QUOTES, 'UTF-8') ?></td>
                         <td><?= htmlspecialchars($type_cell($row), ENT_QUOTES, 'UTF-8') ?></td>
                         <td class="amount-col"><?= $peso($row['package_price']) ?></td>
-                        <td class="amount-col"><?= $peso($row['down_payment']) ?></td>
-                        <td class="amount-col"><?= $peso(balance_paid_amount($row)) ?></td>
-                        <td class="amount-col"><?= $peso(sales_amount($row)) ?></td>
+                        <td class="amount-col"><?= $entry['kind'] === 'down' ? $peso($entry['amount']) : '—' ?></td>
+                        <td class="amount-col"><?= $entry['kind'] === 'balance' ? $peso($entry['amount']) : '—' ?></td>
+                        <td class="amount-col"><?= $peso($entry['amount']) ?></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>

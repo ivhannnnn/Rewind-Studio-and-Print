@@ -90,6 +90,18 @@ $conversations = $conn->query("
             color: #000000;
             display: flex; align-items: center; justify-content: center;
             font-weight: 700; flex-shrink: 0;
+            position: relative;
+        }
+        /* Needs-attention dot — unread messages from the customer, same
+           visual language as the dots on Bookings / Payments / Customer
+           Service. The numeric .convo-unread badge next to it still shows
+           exactly how many. */
+        .convo-dot {
+            position: absolute; top: -2px; right: -2px;
+            width: 12px; height: 12px; border-radius: 50%;
+            background: var(--info, #2563eb);
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 2px rgba(37,99,235,.18);
         }
 
         .convo-main { flex: 1; min-width: 0; }
@@ -109,12 +121,12 @@ $conversations = $conn->query("
         .convo-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
         .convo-time { font-size: .72rem; color: #000000; }
         .convo-unread {
-            background: #ffffff;
-            color: #000000;
+            background: var(--info-bg, #eaf1fd);
+            color: var(--info, #2563eb);
             font-size: .7rem;
             font-weight: 700;
             border-radius: 999px;
-            padding: 2px 9px;
+            padding: 3px 10px;
         }
 
         .empty { text-align: center; padding: 60px 20px; color: #000000; }
@@ -144,24 +156,24 @@ $conversations = $conn->query("
             <a href="admin_dashboard.php"><i class="fas fa-chart-line" aria-hidden="true"></i><span>Dashboard</span></a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
-                <?php if ($pending_bookings > 0): ?>
-                    <span class="badge" aria-label="<?= $pending_bookings ?> pending"><?= $pending_bookings ?></span>
-                <?php endif; ?>
+                <span class="badge" data-badge="pending_bookings" aria-label="<?= $pending_bookings ?> pending"<?= $pending_bookings > 0 ? '' : ' hidden' ?>><?= $pending_bookings ?></span>
             </a>
-            <a href="admin_payments.php"><i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span></a>
+            <a href="admin_payments.php">
+                <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
+                <span class="badge" data-badge="pending_payments" aria-label="<?= $pending_payments ?> pending verification"<?= $pending_payments > 0 ? '' : ' hidden' ?>><?= $pending_payments ?></span>
+            </a>
             <a href="admin_messages.php" class="active">
                 <i class="fas fa-envelope" aria-hidden="true"></i><span>Messages</span>
-                <?php if ($unread_messages > 0): ?>
-                    <span class="badge" aria-label="<?= $unread_messages ?> unread"><?= $unread_messages ?></span>
-                <?php endif; ?>
+                <span class="badge" data-badge="unread_messages" aria-label="<?= $unread_messages ?> unread"<?= $unread_messages > 0 ? '' : ' hidden' ?>><?= $unread_messages ?></span>
             </a>
-            <a href="admin_users.php"><i class="fas fa-users" aria-hidden="true"></i><span>Users</span></a>
+            <a href="admin_users.php">
+                <i class="fas fa-users" aria-hidden="true"></i><span>Users</span>
+                <span class="badge" data-badge="new_users_count" aria-label="<?= $new_users_count ?> new"<?= $new_users_count > 0 ? '' : ' hidden' ?>><?= $new_users_count ?></span>
+            </a>
             <a href="admin_sales_report.php"><i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span></a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
-                <?php if ($new_contact_count > 0): ?>
-                    <span class="badge" aria-label="<?= $new_contact_count ?> new"><?= $new_contact_count ?></span>
-                <?php endif; ?>
+                <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>><?= $new_contact_count ?></span>
             </a>
             <a href="logout.php" class="nav-logout"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span></a>
         </nav>
@@ -200,7 +212,12 @@ $conversations = $conn->query("
                         $snippet = trim((string) $c['last_message']);
                     ?>
                     <a class="convo-card" href="admin_message.php?user_id=<?= (int)$c['user_id'] ?>&booking_id=<?= (int)$c['booking_id'] ?>">
-                        <div class="convo-avatar"><?= htmlspecialchars($initial) ?></div>
+                        <div class="convo-avatar">
+                            <?= htmlspecialchars($initial) ?>
+                            <?php if ((int)$c['unread_count'] > 0): ?>
+                                <span class="convo-dot" title="Unread"></span>
+                            <?php endif; ?>
+                        </div>
                         <div class="convo-main">
                             <div class="convo-top">
                                 <span class="convo-name"><?= htmlspecialchars($c['full_name']) ?></span>

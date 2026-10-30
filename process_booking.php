@@ -24,9 +24,7 @@ if (!isset($_SESSION['user'])) {
     $guest_email = $_SESSION['guest_email'];
 
     // Don't silently attach a guest booking to an existing member's email —
-    // send them to log in properly instead (mirrors the check already done
-    // when the guest session was created, re-checked here in case an
-    // account was registered with this email in the meantime).
+    // send them to log in properly instead.
     $existing = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
     $existing->bind_param("s", $guest_email);
     $existing->execute();
@@ -40,9 +38,7 @@ if (!isset($_SESSION['user'])) {
     }
     $existing->close();
 
-    // Create a minimal account for this guest so the booking has a real
-    // user_id to point at (same shape as the Google/Facebook login flow,
-    // which also inserts without a username or password).
+    // Create a minimal account for this guest so the booking has a real user_id.
     $stmt_guest = $conn->prepare("INSERT INTO users (full_name, email) VALUES (?, ?)");
     $stmt_guest->bind_param("ss", $guest_name, $guest_email);
 
@@ -62,22 +58,13 @@ if (!isset($_SESSION['user'])) {
         'is_guest'  => true,
     ];
     unset($_SESSION['guest'], $_SESSION['guest_name'], $_SESSION['guest_email']);
-
-    // Rotate CSRF token to match the fresh session id, and re-issue it as
-    // part of the same response the booking form's token check expects
-    // below (it was already validated against the pre-regeneration
-    // session further down via $_SESSION['csrf_token'], which persists
-    // across session_regenerate_id(true) since we didn't unset it).
 }
 
 $user_id = $_SESSION['user']['id'];
 
 // ================= SERVICE PRICES + CATEGORY =================
 // category drives which availability pool a booking counts against:
-// Studio Services (studio) and Events Services (event) are tracked
-// SEPARATELY, since two different people handle studio vs. event bookings.
-//   - Studio: many bookings per day are allowed, as long as each one uses
-//     a DIFFERENT time slot (5 fixed slots per day).
+//   - Studio: many bookings per day, each in a DIFFERENT time slot (5 fixed slots).
 //   - Event:  only 1 booking per day (no slot system).
 
 $prices = [
@@ -118,11 +105,8 @@ $prices = [
 // The 5 fixed time slots studio bookings must choose from.
 $studio_slots = ['9:00-10:00 am', '10:30-11:30 am', '1:00-2:00 pm', '2:30-3:30 pm', '4:00-5:00 pm'];
 
-// EVERY studio service EXCEPT Studio Rental (Photo Studio, Outdoor, Family
-// Shoot, Graduation, Maternity, Newborn) covers up to 5 pax; every additional
-// person is +₱100. This is the single source of truth for the fee —
-// book.php only shows a client-side preview of the same rate.
-// (Constant names kept as-is so the rest of the file doesn't change.)
+// EVERY studio service EXCEPT Studio Rental covers up to 5 pax; every
+// additional person is +₱100. This is the single source of truth for the fee.
 $FAMILY_SHOOT_FREE_PAX_LIMIT = 5;
 $FAMILY_SHOOT_EXTRA_PERSON_RATE = 100;
 
@@ -142,8 +126,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
     // ================= NON-REFUNDABLE ACKNOWLEDGMENT =================
-    // The booking form has a required checkbox, but browser-side "required"
-    // can be bypassed, so it is enforced here as well.
 
     if (empty($_POST['agree_nonrefundable'])) {
         $_SESSION['booking_error'] =
@@ -171,9 +153,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $family_count_raw   = trim($_POST['family_count'] ?? '');
         $family_count       = ($family_count_raw !== '') ? (int) $family_count_raw : null;
 
-        // The head count drives the extra-person fee on every studio service
-        // except Studio Rental (a rental isn't priced per person), so it can't
-        // be left blank there (browser "required" can be bypassed).
         if ($service_name !== 'Studio Rental' && ($family_count === null || $family_count < 1)) {
             $_SESSION['booking_error'] = "❌ Please enter the total number of people for the shoot.";
             header("Location: book.php?service=" . urlencode($service_name));
@@ -181,10 +160,11 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         }
         $celebrant_birthday = trim($_POST['celebrant_birthday'] ?? '') ?: null;
         $theme              = trim($_POST['theme'] ?? '');
-        $location           = trim($_POST['location'] ?? ''); // studio venue is always our studio, but keep field for consistency
+        $location           = trim($_POST['location'] ?? '');
 
         $client_address = null; $coordination_name = null; $event_type = null;
         $church = null; $reception = null; $prenup_info = null;
+        $prenup_date = null; $prenup_location = null; // NEW
 
         // Studio bookings must use one of the 5 fixed time slots.
         if (!in_array($event_time, $studio_slots, true)) {
@@ -200,16 +180,52 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $event_type         = trim($_POST['event_type'] ?? '');
         $church             = trim($_POST['church'] ?? '');
         $reception          = trim($_POST['reception'] ?? '');
-        $prenup_info        = trim($_POST['prenup_info'] ?? '');
 
-        // Address is required for wedding/event bookings (browser "required"
-        // can be bypassed, so it is enforced here too).
+        // NEW: prenup date + location are submitted separately.
+        $prenup_date_raw = trim($_POST['prenup_date'] ?? '');
+        $prenup_location = trim($_POST['prenup_location'] ?? '');
+        $prenup_date     = null;
+
+        if ($prenup_date_raw !== '') {
+            $pd = DateTime::createFromFormat('Y-m-d', $prenup_date_raw);
+            if (!$pd || $pd->format('Y-m-d') !== $prenup_date_raw) {
+                $_SESSION['booking_error'] = "❌ Please enter a valid prenup date.";
+                header("Location: book.php?service=" . urlencode($service_name));
+                exit();
+            }
+            if ($prenup_date_raw < date('Y-m-d')) {
+                $_SESSION['booking_error'] = "❌ The prenup date cannot be in the past.";
+                header("Location: book.php?service=" . urlencode($service_name));
+                exit();
+            }
+            $prenup_date = $prenup_date_raw;
+        }
+
+        if (mb_strlen($prenup_location) > 200) {
+            $prenup_location = mb_substr($prenup_location, 0, 200);
+        }
+        if ($prenup_location === '') {
+            $prenup_location = null;
+        }
+
+        // NEW: build the readable prenup_info text here (e.g. "November 5, 2026 — Tagaytay")
+        // so existing admin pages that display prenup_info keep working.
+        $prenup_parts = [];
+        if ($prenup_date !== null) {
+            $prenup_parts[] = (new DateTime($prenup_date))->format('F j, Y');
+        }
+        if ($prenup_location !== null) {
+            $prenup_parts[] = $prenup_location;
+        }
+        $prenup_info = $prenup_parts ? implode(' — ', $prenup_parts) : null;
+
         $needs_church_recept = !in_array($service_name, ['Diamond Package', 'Pearl Package', 'Amethyst Package'], true);
         $is_debut = in_array($service_name, ['Gen Z', 'Gen Alpha', 'Gen Beta'], true);
         if ($is_debut) {
             // Debut bookings only collect date, time, location, phone and notes.
             $client_address = null; $coordination_name = null; $event_type = null;
             $church = null; $reception = null; $prenup_info = null;
+            $prenup_date = null; $prenup_location = null; // NEW
         }
         $missing = null;
         if ($is_debut) { /* nothing extra is required for debut */ }
@@ -226,7 +242,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $shoot_type = null; $celebrant_name = null; $celebrant_nickname = null;
         $family_count = null; $celebrant_birthday = null; $theme = null;
 
-        // Wedding/event time is a normal free time-of-day pick, not a fixed slot.
         if ($event_time === '') {
             $_SESSION['booking_error'] = "❌ Please choose an event time.";
             header("Location: book.php?service=" . urlencode($service_name));
@@ -235,7 +250,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     }
 
     // ================= VALIDATE PHONE =================
-    // Accept PH mobile formats: 09XXXXXXXXX or +639XXXXXXXXX
 
     if (!preg_match('/^(09\d{9}|\+639\d{9})$/', $phone)) {
 
@@ -260,10 +274,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     }
 
     // ================= PRICE =================
-    // Every studio service covers up to 5 pax; every pax beyond that adds
-    // ₱100 to the package price (and therefore to the 30% down payment).
-    // This is computed here from the submitted family_count — never from
-    // a client-supplied total — so it can't be tampered with in the form.
 
     $package_price = $service_info['price'];
 
@@ -278,12 +288,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $down_payment = $package_price * 0.30;
 
     // ================= LOCK THIS DATE + CATEGORY =================
-    // Two customers can otherwise both pass the "is it free?" check at the
-    // same time and both get inserted (a race condition -> overbooking).
-    // A MySQL named lock keyed on (event_date, category) makes booking a
-    // given date+category mutually exclusive across concurrent requests —
-    // studio and event bookings use SEPARATE locks, so they never block
-    // each other.
 
     $lock_name = "booking_" . $category . "_" . $event_date;
 
@@ -293,9 +297,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $got_lock = $lock_stmt->get_result()->fetch_assoc()['got_lock'] ?? 0;
 
     if (!$got_lock) {
-        // Someone else is booking this exact date+category right now;
-        // couldn't get the lock within the timeout. Ask the user to retry
-        // rather than risk an overbooking.
         $_SESSION['booking_error'] =
             "⏳ This date is currently being booked by someone else. Please try again in a moment.";
 
@@ -303,8 +304,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         exit();
     }
 
-    // From here on we hold the lock for this event_date+category, so we
-    // MUST release it (via RELEASE_LOCK) before every exit() below.
+    // From here on we hold the lock, so we MUST release it before every exit().
 
     // ================= CHECK EXISTING BOOKINGS (per category) =================
 
@@ -321,8 +321,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     if ($is_studio) {
 
-        // Studio: the same DATE can be booked by many people — only the
-        // same TIME SLOT is blocked.
         $taken_slots = array_unique(array_column($existing_rows, 'event_time'));
 
         if (in_array($event_time, $taken_slots, true)) {
@@ -333,7 +331,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
             exit();
         }
 
-        // Safety net: every slot on this date is already taken.
         if (count($taken_slots) >= count($studio_slots)) {
             $_SESSION['booking_error'] =
                 "❌ All studio time slots for this date are already booked. Please choose another date.";
@@ -344,7 +341,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     } else {
 
-        // Events: only ONE booking per day (no slot system).
         if (count($existing_rows) >= 1) {
             $_SESSION['booking_error'] =
                 "❌ This date is already booked for an event. Only one event booking is allowed per day, please choose another date.";
@@ -355,9 +351,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     }
 
     // ================= INSERT BOOKING =================
-    // Wrapped in try/catch: on PHP 8.1+ mysqli throws exceptions instead of
-    // returning false, and without this the lock above would stay held and
-    // the visitor would see a raw fatal error.
 
     try {
 
@@ -369,6 +362,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                 shoot_type, celebrant_name, celebrant_nickname, family_count,
                 celebrant_birthday, theme,
                 client_address, coordination_name, event_type, church, reception, prenup_info,
+                prenup_date, prenup_location,
                 status, payment_status
             )
             VALUES
@@ -378,17 +372,20 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                 ?, ?, ?, ?,
                 ?, ?,
                 ?, ?, ?, ?, ?, ?,
+                ?, ?,
                 'Pending', 'Unpaid'
             )
         ");
 
+        // NEW: two extra "s" at the end for prenup_date and prenup_location (24 params total)
         $stmt->bind_param(
-            "issddssssssssissssssss",
+            "issddssssssssissssssssss",
             $user_id, $service_name, $category, $package_price, $down_payment,
             $event_date, $event_time, $location, $phone, $notes,
             $shoot_type, $celebrant_name, $celebrant_nickname, $family_count,
             $celebrant_birthday, $theme,
-            $client_address, $coordination_name, $event_type, $church, $reception, $prenup_info
+            $client_address, $coordination_name, $event_type, $church, $reception, $prenup_info,
+            $prenup_date, $prenup_location
         );
 
         if ($stmt->execute()) {
@@ -426,8 +423,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     }
 
-    // Release the date+category lock now that the insert (or failed
-    // attempt) is done.
+    // Release the date+category lock.
     $conn->query("SELECT RELEASE_LOCK('" . $conn->real_escape_string($lock_name) . "')");
 
     header("Location: book.php?service=" . urlencode($service_name));

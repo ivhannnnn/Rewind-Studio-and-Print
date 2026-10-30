@@ -178,33 +178,46 @@ $initials = function (string $name): string {
         .pm-tab-btn.active { background: var(--pm-accent); border-color: var(--pm-accent); color: #fff; }
         .pm-tab-btn:hover:not(.active) { background: rgba(0, 0, 0, 0.04); border-color: #cfcfd4; }
 
-        .pm-list { overflow-y: auto; flex: 1; }
+        .pm-list {
+            overflow-y: auto; flex: 1;
+            display: flex; flex-direction: column; gap: 9px;
+            padding: 12px;
+        }
         .pm-row {
             width: 100%;
             display: flex;
             align-items: flex-start;
             gap: 11px;
-            padding: 13px 16px;
-            border: none;
-            border-bottom: 1px solid var(--pm-border-soft);
-            background: transparent;
+            padding: 13px 14px;
+            border: 1px solid var(--pm-border-soft);
+            border-radius: 12px;
+            background: #ffffff;
             cursor: pointer;
             text-align: left;
             font-family: inherit;
             position: relative;
-            transition: background .12s ease;
+            transition: background .12s ease, border-color .12s ease, box-shadow .12s ease;
         }
-        .pm-row:hover { background: rgba(0, 0, 0, 0.03); }
-        .pm-row.active { background: rgba(241, 245, 255, 0.6); }
-        .pm-row.active::before {
-            content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-            background: var(--pm-accent);
+        .pm-row:hover { background: var(--pm-bg-subtle); border-color: #d8d8dc; }
+        .pm-row.active {
+            background: #f1f5ff;
+            border-color: var(--pm-accent);
+            box-shadow: inset 3px 0 0 0 var(--pm-accent);
         }
         .pm-row-avatar {
             width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
             background: var(--pm-bg-subtle); border: 1px solid var(--pm-border);
             display: flex; align-items: center; justify-content: center;
             font-weight: 700; font-size: .74rem; color: var(--pm-accent);
+            position: relative;
+        }
+        /* Needs-attention dot — receipts still waiting on admin review. */
+        .pm-row-dot {
+            position: absolute; top: -2px; right: -2px;
+            width: 11px; height: 11px; border-radius: 50%;
+            background: var(--pm-warning);
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 2px rgba(180,83,9,.18);
         }
         .pm-row-info { min-width: 0; flex: 1; }
         .pm-row-line1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
@@ -238,18 +251,24 @@ $initials = function (string $name): string {
         }
 
         .payment-card {
-            background: rgba(255, 255, 255, 0.55);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.6);
-            border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+            background: var(--glass-bg-strong);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 28px 28px 24px;
+            box-shadow: var(--shadow-md);
         }
         .payment-card h3 { margin: 0 0 4px; font-size: 1.05rem; }
         .payment-card .meta { font-size: .85rem; color: var(--pm-muted); margin: 0 0 14px; }
 
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 16px; }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+        .info-item {
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: rgba(255,255,255,0.35);
+        }
         .info-item label { display: block; font-size: .7rem; color: var(--pm-muted); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
         .info-item span  { font-size: .92rem; color: #222; }
 
@@ -284,9 +303,9 @@ $initials = function (string $name): string {
             font-size: .88rem; font-weight: 600; transition: opacity .2s, transform .2s, background .15s;
             border: 1px solid var(--pm-border); font-family: inherit;
         }
-        .btn:hover { transform: translateY(-1px); }
-        .btn-approve { background: var(--pm-accent); color: #fff; border-color: var(--pm-accent); }
-        .btn-approve:hover { background: #333338; }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,16,20,0.1); }
+        .btn-approve { background: var(--pm-success); color: #fff; border-color: var(--pm-success); }
+        .btn-approve:hover { background: #0c8650; }
         .btn-reject  { background: #ffffff; color: var(--pm-danger); border-color: #f3c7cc; }
         .btn-reject:hover { background: var(--pm-danger-bg); }
         .btn-view    { background: #ffffff; color: var(--pm-accent); }
@@ -338,24 +357,24 @@ $initials = function (string $name): string {
             <a href="admin_dashboard.php"><i class="fas fa-chart-line"></i> Dashboard</a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check"></i> Bookings
-                <?php if ($pending_bookings > 0): ?>
-                    <span class="badge"><?= $pending_bookings ?></span>
-                <?php endif; ?>
+                <span class="badge" data-badge="pending_bookings"<?= $pending_bookings > 0 ? '' : ' hidden' ?>><?= $pending_bookings ?></span>
             </a>
-            <a href="admin_payments.php" class="active"><i class="fas fa-credit-card"></i> Payments</a>
+            <a href="admin_payments.php" class="active">
+                <i class="fas fa-credit-card"></i> Payments
+                <span class="badge" data-badge="pending_payments"<?= $pending_payments > 0 ? '' : ' hidden' ?>><?= $pending_payments ?></span>
+            </a>
             <a href="admin_messages.php">
                 <i class="fas fa-envelope"></i> Messages
-                <?php if ($unread_messages > 0): ?>
-                    <span class="badge"><?= $unread_messages ?></span>
-                <?php endif; ?>
+                <span class="badge" data-badge="unread_messages"<?= $unread_messages > 0 ? '' : ' hidden' ?>><?= $unread_messages ?></span>
             </a>
-            <a href="admin_users.php"><i class="fas fa-users"></i> Users</a>
+            <a href="admin_users.php">
+                <i class="fas fa-users"></i> Users
+                <span class="badge" data-badge="new_users_count"<?= $new_users_count > 0 ? '' : ' hidden' ?>><?= $new_users_count ?></span>
+            </a>
             <a href="admin_sales_report.php"><i class="fas fa-chart-pie"></i> Sales Report</a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset"></i> Customer Service
-                <?php if ($new_contact_count > 0): ?>
-                    <span class="badge"><?= $new_contact_count ?></span>
-                <?php endif; ?>
+                <span class="badge" data-badge="new_contact_count"<?= $new_contact_count > 0 ? '' : ' hidden' ?>><?= $new_contact_count ?></span>
             </a>
             <a href="logout.php" class="nav-logout"><i class="fas fa-right-from-bracket"></i> Log Out</a>
         </nav>
@@ -437,7 +456,12 @@ $initials = function (string $name): string {
                                 data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
                                 onclick="pmSelectBooking(<?= $rid ?>)"
                             >
-                                <div class="pm-row-avatar"><?= htmlspecialchars($initials($row['full_name']), ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="pm-row-avatar">
+                                    <?= htmlspecialchars($initials($row['full_name']), ENT_QUOTES, 'UTF-8') ?>
+                                    <?php if ($pclass === 'pending-verification'): ?>
+                                        <span class="pm-row-dot" title="Needs review"></span>
+                                    <?php endif; ?>
+                                </div>
                                 <div class="pm-row-info">
                                     <div class="pm-row-line1">
                                         <span class="pm-row-name"><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></span>

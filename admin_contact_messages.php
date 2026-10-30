@@ -374,27 +374,31 @@ $initials = function (string $name): string {
         }
         .cm-search input:focus { outline: none; border-color: var(--cm-accent); }
 
-        .cm-inbox-list { overflow-y: auto; flex: 1; }
+        .cm-inbox-list {
+            overflow-y: auto; flex: 1;
+            display: flex; flex-direction: column; gap: 9px;
+            padding: 12px;
+        }
         .cm-inbox-item {
             width: 100%;
             display: flex;
             align-items: flex-start;
             gap: 11px;
-            padding: 13px 16px;
-            border: none;
-            border-bottom: 1px solid var(--cm-border-soft);
-            background: transparent;
+            padding: 13px 14px;
+            border: 1px solid var(--cm-border-soft);
+            border-radius: 12px;
+            background: #ffffff;
             cursor: pointer;
             text-align: left;
             font-family: inherit;
             position: relative;
-            transition: background .12s ease;
+            transition: background .12s ease, border-color .12s ease, box-shadow .12s ease;
         }
-        .cm-inbox-item:hover { background: rgba(0, 0, 0, 0.03); }
-        .cm-inbox-item.active { background: rgba(241, 245, 255, 0.6); }
-        .cm-inbox-item.active::before {
-            content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-            background: var(--cm-accent);
+        .cm-inbox-item:hover { background: var(--cm-bg-subtle); border-color: #d8d8dc; }
+        .cm-inbox-item.active {
+            background: #f1f5ff;
+            border-color: var(--cm-accent);
+            box-shadow: inset 3px 0 0 0 var(--cm-accent);
         }
         .cm-inbox-avatar {
             width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
@@ -439,13 +443,13 @@ $initials = function (string $name): string {
         }
 
         .cm-card {
-            background: rgba(255, 255, 255, 0.55);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.6);
-            border-radius: 14px;
-            padding: 20px 22px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+            background: var(--glass-bg-strong);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 26px 26px 22px;
+            box-shadow: var(--shadow-md);
         }
 
         .cm-top {
@@ -488,10 +492,11 @@ $initials = function (string $name): string {
             font-size: .8rem; font-weight: 600; padding: 8px 14px;
             border-radius: 8px; border: 1px solid var(--cm-border);
             background: #ffffff; cursor: pointer; text-decoration: none;
-            color: var(--cm-accent); transition: background .15s ease, border-color .15s ease;
+            color: var(--cm-accent); transition: background .15s ease, border-color .15s ease,
+                   transform .15s ease, box-shadow .15s ease;
             display: inline-flex; align-items: center; gap: 6px;
         }
-        .cm-btn:hover { background: var(--cm-bg-subtle); border-color: #cfcfd4; }
+        .cm-btn:hover { background: var(--cm-bg-subtle); border-color: #cfcfd4; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,16,20,0.08); }
         .cm-btn.danger { color: var(--cm-danger); border-color: #f3c7cc; }
         .cm-btn.danger:hover { background: var(--cm-danger-bg); border-color: var(--cm-danger); }
         .cm-btn.primary { background: var(--cm-accent); color: #ffffff; border-color: var(--cm-accent); }
@@ -591,36 +596,36 @@ $initials = function (string $name): string {
             </a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
-                <?php if ($pending_bookings > 0): ?>
-                    <span class="badge" aria-label="<?= $pending_bookings ?> pending">
-                        <?= $pending_bookings ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="pending_bookings" aria-label="<?= $pending_bookings ?> pending"<?= $pending_bookings > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_bookings ?>
+                </span>
             </a>
             <a href="admin_payments.php">
                 <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
+                <span class="badge" data-badge="pending_payments" aria-label="<?= $pending_payments ?> pending verification"<?= $pending_payments > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_payments ?>
+                </span>
             </a>
             <a href="admin_messages.php">
                 <i class="fas fa-envelope" aria-hidden="true"></i><span>Messages</span>
-                <?php if ($unread_messages > 0): ?>
-                    <span class="badge" aria-label="<?= $unread_messages ?> unread">
-                        <?= $unread_messages ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="unread_messages" aria-label="<?= $unread_messages ?> unread"<?= $unread_messages > 0 ? '' : ' hidden' ?>>
+                    <?= $unread_messages ?>
+                </span>
             </a>
             <a href="admin_users.php">
                 <i class="fas fa-users" aria-hidden="true"></i><span>Users</span>
+                <span class="badge" data-badge="new_users_count" aria-label="<?= $new_users_count ?> new"<?= $new_users_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_users_count ?>
+                </span>
             </a>
             <a href="admin_sales_report.php" >
                 <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span>
             </a>
             <a href="admin_contact_messages.php" class="active">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
-                <?php if ($new_contact_count > 0): ?>
-                    <span class="badge" aria-label="<?= $new_contact_count ?> new">
-                        <?= $new_contact_count ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_contact_count ?>
+                </span>
             </a>
             <a href="logout.php" class="nav-logout">
                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span>

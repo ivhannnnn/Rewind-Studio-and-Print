@@ -72,6 +72,15 @@ $conversations = $stmt->get_result();
             color: #000000;
             display: flex; align-items: center; justify-content: center;
             font-weight: 700; flex-shrink: 0;
+            position: relative;
+        }
+        /* Unread dot — a new reply from the studio on this booking's thread. */
+        .convo-dot {
+            position: absolute; top: -2px; right: -2px;
+            width: 12px; height: 12px; border-radius: 50%;
+            background: var(--info, #2563eb);
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 2px rgba(37,99,235,.18);
         }
 
         .convo-main { flex: 1; min-width: 0; }
@@ -91,12 +100,12 @@ $conversations = $stmt->get_result();
         .convo-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
         .convo-time { font-size: .72rem; color: #000000; }
         .convo-unread {
-            background: #ffffff;
-            color: #000000;
+            background: var(--info-bg, #eaf1fd);
+            color: var(--info, #2563eb);
             font-size: .7rem;
             font-weight: 700;
             border-radius: 999px;
-            padding: 2px 9px;
+            padding: 3px 10px;
         }
 
         .empty { text-align: center; padding: 60px 20px; color: #000000; }
@@ -154,7 +163,12 @@ $conversations = $stmt->get_result();
                 $snippet = trim((string) $c['last_message']);
             ?>
             <a class="convo-card" href="user_message.php?booking_id=<?= (int)$c['booking_id'] ?>">
-                <div class="convo-avatar"><i class="fas fa-comments"></i></div>
+                <div class="convo-avatar">
+                    <i class="fas fa-comments"></i>
+                    <?php if ((int)$c['unread_count'] > 0): ?>
+                        <span class="convo-dot" title="Unread"></span>
+                    <?php endif; ?>
+                </div>
                 <div class="convo-main">
                     <div class="convo-top">
                         <span class="convo-name"><?= htmlspecialchars($c['service_name']) ?></span>

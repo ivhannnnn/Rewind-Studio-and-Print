@@ -354,16 +354,16 @@ if (!$eventsQuery) {
     .modal-overlay.open { display: flex; }
 
     .modal-box {
-        background: rgba(255, 255, 255, 0.78);
+        background: rgba(255, 255, 255, 0.85);
         backdrop-filter: var(--blur);
         -webkit-backdrop-filter: var(--blur);
-        border: 1px solid #000000;
-        border-top: 2px solid #000000;
+        border: 1px solid var(--sv-border);
+        border-top: 2px solid var(--sv-accent);
         border-radius: var(--radius-md);
         padding: 1.5rem 1.75rem;
         max-width: 360px;
         width: 100%;
-        box-shadow: var(--shadow);
+        box-shadow: 0 16px 40px rgba(16,16,20,0.14);
         position: relative;
         animation: modalIn .18s ease;
         text-align: center;
@@ -401,11 +401,11 @@ if (!$eventsQuery) {
         padding: .22rem .7rem;
         border-radius: 20px;
         font-size: .7rem;
-        font-weight: 600;
+        font-weight: 700;
         letter-spacing: 0.02em;
-        color: #000000;
-        background: rgba(255,255,255,0.6);
-        border: 1px solid #000000;
+        color: var(--sv-success, #0f9d5c);
+        background: var(--sv-success-bg, #e6f7ee);
+        border: none;
     }
 
     /* ── Category tabs ────────────────────────────────────────────────── */
@@ -423,24 +423,27 @@ if (!$eventsQuery) {
         gap: 7px;
         padding: 10px 16px;
         border-radius: var(--radius-sm);
-        border: 1px solid #000000;
-        background: rgba(255,255,255,0.55);
+        border: 1px solid var(--sv-border);
+        background: rgba(255,255,255,0.6);
         backdrop-filter: var(--blur);
         -webkit-backdrop-filter: var(--blur);
+        box-shadow: 0 1px 2px rgba(16,16,20,0.03);
         color: #000000;
         font-weight: 600;
         font-size: 0.85rem;
         cursor: pointer;
-        transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+        transition: background var(--transition), color var(--transition), box-shadow var(--transition), border-color var(--transition);
     }
     .category-tab:hover {
-        background: rgba(255,255,255,0.78);
-        box-shadow: var(--shadow);
+        background: rgba(255,255,255,0.85);
+        border-color: var(--sv-accent);
+        box-shadow: 0 6px 16px rgba(16,16,20,0.08);
     }
     .category-tab.active {
-        background: #000000;
-        border-color: #000000;
+        background: var(--sv-accent);
+        border-color: var(--sv-accent);
         color: #ffffff;
+        box-shadow: 0 6px 16px rgba(16,16,20,0.15);
     }
 
     /* ── Accordion (Wedding / Debut) ──────────────────────────────────── */
@@ -451,13 +454,13 @@ if (!$eventsQuery) {
         align-items: center;
         justify-content: space-between;
         gap: 14px;
-        background: rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.6);
         backdrop-filter: var(--blur);
         -webkit-backdrop-filter: var(--blur);
-        border: 1px solid #000000;
-        border-top: 2px solid #000000;
+        border: 1px solid var(--sv-border);
+        border-top: 2px solid var(--sv-accent);
         border-radius: var(--radius-lg);
-        box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        box-shadow: 0 8px 24px rgba(16,16,20,0.05);
         cursor: pointer;
         padding: 16px 18px;
         text-align: left;
@@ -465,8 +468,8 @@ if (!$eventsQuery) {
     }
     .accordion-header:hover,
     .accordion-header:focus-visible {
-        background: rgba(255, 255, 255, 0.78);
-        box-shadow: var(--shadow);
+        background: rgba(255, 255, 255, 0.85);
+        box-shadow: 0 12px 28px rgba(16,16,20,0.09);
     }
     .accordion-header[aria-expanded="true"] {
         border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -483,8 +486,8 @@ if (!$eventsQuery) {
         width: 38px;
         height: 38px;
         border-radius: 50%;
-        border: 1px solid #000000;
-        background: rgba(255,255,255,0.6);
+        border: 1px solid var(--sv-border);
+        background: var(--sv-border-soft);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -507,15 +510,13 @@ if (!$eventsQuery) {
     .accordion-header .section-heading p {
         margin-top: 2px;
         font-size: 0.78rem;
-        color: #000000;
-        opacity: 0.65;
+        color: var(--sv-muted);
     }
     .accordion-tap-hint {
         font-weight: 500;
         font-size: 0.78rem;
         letter-spacing: 0.01em;
-        color: #000000;
-        opacity: 0.65;
+        color: var(--sv-muted);
     }
 
     .accordion-caret {
@@ -525,7 +526,7 @@ if (!$eventsQuery) {
         width: 26px;
         height: 26px;
         border-radius: 50%;
-        border: 1px solid #000000;
+        border: 1px solid var(--sv-border);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -536,15 +537,15 @@ if (!$eventsQuery) {
     .accordion-body {
         max-height: 0;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.6);
         backdrop-filter: var(--blur);
         -webkit-backdrop-filter: var(--blur);
-        border: 1px solid #000000;
+        border: 1px solid var(--sv-border);
         border-top: none;
         border-radius: 0 0 var(--radius-lg) var(--radius-lg);
         transition: max-height 0.3s ease;
     }
-    .accordion-body.open { max-height: 20000px; box-shadow: var(--shadow); }
+    .accordion-body.open { max-height: 20000px; box-shadow: 0 12px 28px rgba(16,16,20,0.07); }
     .accordion-body-inner { padding: 2px 18px 20px; }
 
     .package-group-title {
@@ -558,8 +559,8 @@ if (!$eventsQuery) {
 
     /* ── Calendar: a date with 1 of 2 daily event slots taken ───────────── */
     .cal-cell.partial {
-        border: 1px dashed #000000;
-        background: rgba(0, 0, 0, 0.06);
+        border: 1px dashed var(--sv-warning, #b45309);
+        background: var(--sv-warning-bg, #fef3e2);
     }
 </style>
 </head>
@@ -1101,16 +1102,10 @@ document.addEventListener('DOMContentLoaded', function () {
         selectedInfoEl.innerHTML = `
             <span class="sel-label">Available</span>
             <span class="sel-date">${formatted}</span>
-            <button type="button" class="cal-book-btn" id="calBookBtn">
-                Book This Date
-            </button>
         `;
 
-        document.getElementById('calBookBtn').addEventListener('click', function () {
-            // Remember the chosen date so it carries over once a package is picked.
-            sessionStorage.setItem('rewind_selected_date', dateStr);
-            document.querySelector('.services').scrollIntoView({ behavior: 'smooth' });
-        });
+        // Remember the chosen date so it carries over once a package is picked.
+        sessionStorage.setItem('rewind_selected_date', dateStr);
     }
 
     function resetSelectedInfo() {
@@ -1399,6 +1394,9 @@ sidebarToggle?.addEventListener('click', () => {
     });
 })();
 </script>
- 
+
+<script src="realtime-poll.js"></script>
+<script>startRealtimePollUser();</script>
+
 </body>
 </html>

@@ -12,3 +12,27 @@ Thumbs.db
 # Logs
 *.log
 google_config.php
+
+db.php.local-backup
+
+# Local secrets and backups
+config.php
+config.php.local-backup
+db.php.local-backup
+.env
+.env.*
+!.env.example
+
+# Track database connection logic needed by deployment
+!db.php
+
+# Local secrets and backups
+config.php
+config.php.local-backup
+db.php.local-backup
+.env
+.env.*
+!.env.example
+
+# Track database connection logic needed by deployment
+!db.php

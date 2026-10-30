@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'approve' => "UPDATE bookings SET status='Approved', approved_at=NOW() WHERE id=?",
         'reject'  => "UPDATE bookings SET status='Rejected'                          WHERE id=?",
         'confirm' => "UPDATE bookings SET status='Confirmed'                         WHERE id=?",
-        'finish'  => "UPDATE bookings SET status='Completed'                         WHERE id=?",
+        'finish'  => "UPDATE bookings SET status='Completed', completed_at=NOW()     WHERE id=?",
         'cancel'  => "UPDATE bookings SET status='Cancelled' WHERE id=? AND status IN ('Approved','Confirmed')",
     ];
 
@@ -201,7 +201,7 @@ $initials = function (string $name): string {
 
         .bk-list-pane {
               width: 340px;
- 
+
     display: flex;
     flex-direction: column;
     background: rgba(255, 255, 255, 0.55);
@@ -236,33 +236,48 @@ $initials = function (string $name): string {
         .bk-tab-btn.active { background: var(--bk-accent); border-color: var(--bk-accent); color: #fff; }
         .bk-tab-btn:hover:not(.active) { background: var(--bk-bg-subtle); border-color: #cfcfd4; }
 
-        .bk-list { overflow-y: auto; flex: 1; }
+        .bk-list {
+            overflow-y: auto; flex: 1;
+            display: flex; flex-direction: column; gap: 9px;
+            padding: 12px;
+        }
         .bk-row {
             width: 100%;
             display: flex;
             align-items: flex-start;
             gap: 11px;
-            padding: 13px 16px;
-            border: none;
-            border-bottom: 1px solid var(--bk-border-soft);
+            padding: 13px 14px;
+            border: 1px solid var(--bk-border-soft);
+            border-radius: 12px;
             background: #ffffff;
             cursor: pointer;
             text-align: left;
             font-family: inherit;
             position: relative;
-            transition: background .12s ease;
+            transition: background .12s ease, border-color .12s ease, box-shadow .12s ease;
         }
-        .bk-row:hover { background: var(--bk-bg-subtle); }
-        .bk-row.active { background: #f1f5ff; }
-        .bk-row.active::before {
-            content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-            background: var(--bk-accent);
+        .bk-row:hover { background: var(--bk-bg-subtle); border-color: #d8d8dc; }
+        .bk-row.active {
+            background: #f1f5ff;
+            border-color: var(--bk-accent);
+            box-shadow: inset 3px 0 0 0 var(--bk-accent);
         }
         .bk-row-avatar {
             width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
             background: var(--bk-bg-subtle); border: 1px solid var(--bk-border);
             display: flex; align-items: center; justify-content: center;
             font-weight: 700; font-size: .74rem; color: var(--bk-accent);
+            position: relative;
+        }
+        /* Needs-attention dot — only on bookings still waiting on admin
+           review (status = Pending), same visual language as the unread
+           dots on Messages / Customer Service. */
+        .bk-row-dot {
+            position: absolute; top: -2px; right: -2px;
+            width: 11px; height: 11px; border-radius: 50%;
+            background: var(--bk-info);
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 2px rgba(37,99,235,.18);
         }
         .bk-row-info { min-width: 0; flex: 1; }
         .bk-row-line1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
@@ -317,6 +332,117 @@ $initials = function (string $name): string {
         .empty { text-align: center; padding: 70px 20px; color: var(--bk-muted); }
         .empty i { display: block; margin-bottom: 14px; opacity: .3; }
 
+        /* ── Enhanced detail panel (scoped to .bk-detail only — list pane,
+           sidebar and every other admin page are untouched) ─────────────── */
+        .bk-detail { padding: 2px 2px 2px 4px; }
+
+        .bk-detail .booking-card.glass {
+            background: var(--glass-bg-strong);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border-radius: 18px;
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--shadow-md);
+            padding: 28px 28px 24px;
+        }
+
+        .bk-detail .booking-header { margin-bottom: 18px; }
+        .bk-detail .booking-id-label { color: var(--bk-muted); letter-spacing: .12em; }
+        .bk-detail .booking-id-num { font-size: 1.3rem; }
+
+        .bk-detail .status {
+            padding: 5px 14px;
+            border-radius: 999px;
+            font-weight: 700;
+            border: none;
+        }
+        .bk-detail .status.pending   { background: var(--bk-info-bg);    color: var(--bk-info); }
+        .bk-detail .status.approved  { background: var(--bk-warning-bg); color: var(--bk-warning); }
+        .bk-detail .status.confirmed { background: #ece8ff; color: #5b3fd6; }
+        .bk-detail .status.completed { background: var(--bk-success-bg); color: var(--bk-success); }
+        .bk-detail .status.rejected  { background: var(--bk-danger-bg);  color: var(--bk-danger); }
+        .bk-detail .status.cancelled { background: #f1f1f3; color: var(--bk-muted); }
+
+        .bk-detail .card-divider { border-top: 1px solid var(--bk-border-soft); margin-bottom: 18px; }
+
+        .bk-detail .booking-info { gap: 9px; margin-bottom: 20px; }
+        .bk-detail .info-row {
+            font-size: .88rem; color: #26262a; gap: 11px;
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: rgba(255,255,255,0.35);
+        }
+        .bk-detail .info-row i {
+            width: 28px; height: 28px; border-radius: 8px;
+            background: var(--bk-bg-subtle); border: 1px solid var(--bk-border-soft);
+            display: inline-flex; align-items: center; justify-content: center;
+            color: var(--bk-accent); font-size: .74rem; opacity: 1; flex-shrink: 0;
+        }
+
+        .bk-detail .pricing-strip {
+            background: linear-gradient(135deg, #fafafa, #f3f3f5);
+            border: 1px solid var(--bk-border-soft);
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+        }
+        .bk-detail .price-label       { color: var(--bk-muted); font-weight: 700; }
+        .bk-detail .price-value       { font-size: 1rem; }
+        .bk-detail .price-value--gold { color: #b45309; }
+        .bk-detail .price-divider     { background: var(--bk-border); }
+        .bk-detail .payment-status.unpaid                { color: var(--bk-muted); }
+        .bk-detail .payment-status.paid                  { color: var(--bk-success); }
+        .bk-detail .payment-status.pending-verification  { color: var(--bk-warning); }
+
+        .bk-detail .booking-meta { color: var(--bk-muted); margin-bottom: 18px; }
+
+        .bk-detail .actions {
+            border-top: 1px solid var(--bk-border-soft);
+            padding-top: 16px;
+            margin-top: 4px;
+            gap: 10px;
+            align-items: stretch;
+        }
+        /* Every action — whether a bare <a>/<button> or one wrapped in its
+           own <form> for the POST actions — grows/shrinks equally so the
+           row reads as a tidy set of same-size buttons instead of each
+           one being exactly as wide as its own label. */
+        .bk-detail .actions > a.btn,
+        .bk-detail .actions > button.btn,
+        .bk-detail .actions > form {
+            flex: 1 1 130px;
+        }
+        .bk-detail .actions > form { display: flex; }
+
+        .bk-detail .btn {
+            border-radius: 10px;
+            padding: 10px 18px;
+            font-size: .82rem;
+            border: 1px solid var(--bk-border);
+            box-shadow: none;
+            width: 100%;
+        }
+        .bk-detail .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,16,20,0.1); }
+
+        .bk-detail .btn.approve { background: var(--bk-success); border-color: var(--bk-success); color: #fff; }
+        .bk-detail .btn.reject  { background: #fff; border-color: var(--bk-danger);  color: var(--bk-danger); }
+        .bk-detail .btn.verify  { background: var(--bk-info);    border-color: var(--bk-info);    color: #fff; }
+        .bk-detail .btn.finish  { background: var(--bk-accent);  border-color: var(--bk-accent);  color: #fff; }
+        .bk-detail .btn.message { background: #fff; border-color: var(--bk-border); color: var(--bk-accent); }
+        .bk-detail .btn.print   { background: #fff; border-color: var(--bk-border); color: var(--bk-accent); }
+        .bk-detail .btn.resched {
+            background: #fff; border-color: var(--bk-border); color: var(--bk-accent);
+        }
+        .bk-detail .btn.resched i { color: var(--bk-warning); }
+
+        .bk-detail .waiting-payment {
+            background: var(--bk-warning-bg);
+            border: 1px solid #f4dcb0;
+            color: var(--bk-warning);
+            border-radius: 10px;
+        }
+
         /* ── Narrow screens: stack list/detail, one visible at a time ────── */
         @media (max-width: 960px) {
             .bk-layout { height: auto; min-height: 0; flex-direction: column; }
@@ -349,36 +475,36 @@ $initials = function (string $name): string {
             </a>
             <a href="admin_bookings.php" class="active">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
-                <?php if ($pending_bookings > 0): ?>
-                    <span class="badge" aria-label="<?= $pending_bookings ?> pending">
-                        <?= $pending_bookings ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="pending_bookings" aria-label="<?= $pending_bookings ?> pending"<?= $pending_bookings > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_bookings ?>
+                </span>
             </a>
             <a href="admin_payments.php">
                 <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
+                <span class="badge" data-badge="pending_payments" aria-label="<?= $pending_payments ?> pending verification"<?= $pending_payments > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_payments ?>
+                </span>
             </a>
             <a href="admin_messages.php">
                 <i class="fas fa-envelope" aria-hidden="true"></i><span>Messages</span>
-                <?php if ($unread_messages > 0): ?>
-                    <span class="badge" aria-label="<?= $unread_messages ?> unread">
-                        <?= $unread_messages ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="unread_messages" aria-label="<?= $unread_messages ?> unread"<?= $unread_messages > 0 ? '' : ' hidden' ?>>
+                    <?= $unread_messages ?>
+                </span>
             </a>
             <a href="admin_users.php">
                 <i class="fas fa-users" aria-hidden="true"></i><span>Users</span>
+                <span class="badge" data-badge="new_users_count" aria-label="<?= $new_users_count ?> new"<?= $new_users_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_users_count ?>
+                </span>
             </a>
             <a href="admin_sales_report.php">
                 <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span>
             </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
-                <?php if ($new_contact_count > 0): ?>
-                    <span class="badge" aria-label="<?= $new_contact_count ?> new">
-                        <?= $new_contact_count ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_contact_count ?>
+                </span>
             </a>
             <a href="logout.php" class="nav-logout">
                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span>
@@ -472,7 +598,12 @@ $initials = function (string $name): string {
                                 data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
                                 onclick="bkSelectBooking(<?= $rid ?>)"
                             >
-                                <div class="bk-row-avatar"><?= htmlspecialchars($initials($row['full_name']), ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="bk-row-avatar">
+                                    <?= htmlspecialchars($initials($row['full_name']), ENT_QUOTES, 'UTF-8') ?>
+                                    <?php if ($status === 'pending'): ?>
+                                        <span class="bk-row-dot" title="Needs review"></span>
+                                    <?php endif; ?>
+                                </div>
                                 <div class="bk-row-info">
                                     <div class="bk-row-line1">
                                         <span class="bk-row-name"><?= htmlspecialchars($row['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -662,10 +793,9 @@ $initials = function (string $name): string {
                                 <!-- ── Actions ─────────────────────────────────────── -->
                                 <div class="actions">
 
-                                    <a class="btn"
+                                    <a class="btn print"
                                        href="print_bookings.php?id=<?= $id ?>"
-                                       target="_blank" rel="noopener"
-                                       style="background: #ffffff;color: #000000;">
+                                       target="_blank" rel="noopener">
                                         <i class="fas fa-print" aria-hidden="true"></i> Print
                                     </a>
 
@@ -676,8 +806,7 @@ $initials = function (string $name): string {
                                     </a>
 
                                     <?php if (in_array($row['status'], RESCHEDULABLE_STATUSES, true)): ?>
-                                        <button type="button" class="btn"
-                                                style="background:#ffffff;color:#000000;"
+                                        <button type="button" class="btn resched"
                                                 data-id="<?= $id ?>"
                                                 data-category="<?= htmlspecialchars(($row['category'] ?? 'event') === 'studio' ? 'studio' : 'event', ENT_QUOTES, 'UTF-8') ?>"
                                                 data-service="<?= htmlspecialchars($row['service_name'], ENT_QUOTES, 'UTF-8') ?>"

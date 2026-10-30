@@ -32,6 +32,17 @@
     --blur:       blur(22px);
     --shadow:     0 8px 32px rgba(0,0,0,0.45);
     --shadow-lg:  0 20px 60px rgba(0,0,0,0.55);
+
+    /* Soft neutral palette — flat black borders everywhere read as harsh
+       next to the glass cards elsewhere on the site. */
+    --sv-border:      #e4e4e7;
+    --sv-border-soft: #ececef;
+    --sv-muted:       #6b6b73;
+    --sv-accent:      #1a1a1a;
+    --sv-success:     #0f9d5c;
+    --sv-success-bg:  #e6f7ee;
+    --sv-warning:     #b45309;
+    --sv-warning-bg:  #fef3e2;
 }
 
 html { scroll-behavior: smooth; }
@@ -253,10 +264,11 @@ header {
     padding: 16px 22px;
     text-align: center;
     font-size: 0.85rem;
-    color: #000000;
+    color: var(--sv-muted);
     background: #ffffff;
-    border: 1px solid #000000;
+    border: 1px solid var(--sv-border);
     border-radius: var(--radius-md);
+    box-shadow: 0 1px 2px rgba(16,16,20,0.03);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
 }
@@ -289,14 +301,14 @@ header {
     padding: 28px;
     border-radius: var(--radius-lg);
 
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.6);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
 
-    border: 1px solid #000000;
-    border-top: 2px solid #000000;
+    border: 1px solid var(--sv-border);
+    border-top: 2px solid var(--sv-accent);
 
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    box-shadow: 0 8px 24px rgba(16,16,20,0.05);
     overflow: hidden;
     position: relative;
 
@@ -305,10 +317,10 @@ header {
 }
 
 .card:hover {
-    transform: translateY(-10px);
-    background: rgba(255, 255, 255, 0.78);
-    border-color: #000000;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.18);
+    transform: translateY(-8px);
+    background: rgba(255, 255, 255, 0.82);
+    border-color: var(--sv-border);
+    box-shadow: 0 16px 36px rgba(16,16,20,0.12);
 }
 
 
@@ -340,8 +352,8 @@ header {
 
 /* ── Popular package flag ────────────────────────────────────────────────── */
 .package-card.popular {
-    border-top-color: #000000;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    border-top-color: var(--sv-accent);
+    box-shadow: 0 10px 28px rgba(16,16,20,0.1);
     overflow: visible;
 }
 
@@ -350,14 +362,14 @@ header {
     top: 16px;
     right: -34px;
     transform: rotate(40deg);
-    background: #ffffff;
-    color: #000000;
+    background: var(--sv-accent);
+    color: #ffffff;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     padding: 4px 40px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    box-shadow: 0 2px 6px rgba(16,16,20,0.2);
 }
 
 /* ── Feature list ─────────────────────────────────────────────────────────── */
@@ -371,15 +383,15 @@ header {
     align-items: flex-start;
     gap: 8px;
     font-size: 0.85rem;
-    color: #000000;
+    color: #262626;
     padding: 6px 0;
-    border-bottom: 1px dashed #000000;
+    border-bottom: 1px dashed var(--sv-border);
 }
 
 .feature-list li:last-child { border-bottom: none; }
 
 .feature-list li i {
-    color: #000000;
+    color: var(--sv-success);
     margin-top: 3px;
     font-size: 0.75rem;
 }
@@ -388,14 +400,14 @@ header {
 .addon-box {
     padding: 12px 16px;
     border-radius: var(--radius-sm);
-    background: #ffffff;
-    border: 1px dashed #000000;
+    background: var(--sv-border-soft);
+    border: 1px dashed var(--sv-border);
     margin-bottom: 20px;
 }
 
 .addon-box small {
     display: block;
-    color: #000000;
+    color: var(--sv-muted);
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -404,19 +416,19 @@ header {
 
 .addon-box p {
     font-size: 0.82rem;
-    color: #000000;
+    color: #262626;
     padding: 2px 0;
 }
 
 /* ── Package note ─────────────────────────────────────────────────────────── */
 .package-note {
     font-size: 0.75rem;
-    color: #000000;
+    color: var(--sv-muted);
     margin-top: 14px;
     line-height: 1.6;
 }
 
-.package-note i { color: #000000; margin-right: 4px; }
+.package-note i { color: var(--sv-muted); margin-right: 4px; }
 
 
 /* ── Status badge ────────────────────────────────────────────────────────── */
@@ -425,34 +437,34 @@ header {
     padding: 5px 14px;
     border-radius: 30px;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     white-space: nowrap;
 
     /* Available — green tint */
-    background: #ffffff;
-    border: 1px solid #000000;
-    color: #000000;
+    background: var(--sv-success-bg);
+    border: none;
+    color: var(--sv-success);
 }
 
 .status-badge.booked {
-    background: #ffffff;
-    border: 1px solid #000000;
-    color: #000000;
+    background: var(--sv-border-soft);
+    border: none;
+    color: var(--sv-muted);
 }
 
 .status-badge.coming-soon {
-    background: #ffffff;
-    border: 1px solid #000000;
-    color: #000000;
+    background: var(--sv-warning-bg);
+    border: none;
+    color: var(--sv-warning);
 }
 
 
 /* ── Description ─────────────────────────────────────────────────────────── */
 .description {
     font-size: 0.9rem;
-    color: #000000;
+    color: #262626;
     line-height: 1.8;
     margin-bottom: 25px;
 }
@@ -462,14 +474,17 @@ header {
 .price-card {
     padding: 18px;
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.4);
-    border: 1px solid #000000;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid var(--sv-border-soft);
+    box-shadow: 0 1px 2px rgba(16,16,20,0.03);
     margin-bottom: 22px;
 }
 
 .price-card small {
-    color: #000000;
+    color: var(--sv-muted);
     font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .price-card h3 {
@@ -482,21 +497,23 @@ header {
 .down-payment {
     margin-top: 14px;
     padding-top: 14px;
-    border-top: 1px solid #000000;
+    border-top: 1px solid var(--sv-border-soft);
 }
 
 .down-payment span {
     display: block;
     font-size: 12px;
-    color: #000000;
+    color: var(--sv-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .down-payment strong {
     display: block;
     margin-top: 5px;
     font-size: 1.2rem;
-    color: #000000;
-    font-weight: 600;
+    color: var(--sv-warning);
+    font-weight: 700;
 }
 
 
@@ -512,14 +529,15 @@ header {
     padding: 9px 13px;
     border-radius: var(--radius-sm);
     background: #ffffff;
-    border-left: 3px solid #000000;
+    border: 1px solid var(--sv-border-soft);
+    border-left: 3px solid var(--sv-accent);
     font-size: 0.83rem;
-    color: #000000;
+    color: #262626;
     transition: border-color var(--transition), color var(--transition);
 }
 
 .step.completed {
-    border-left-color: #000000;
+    border-left-color: var(--sv-success);
     color: #000000;
 }
 
@@ -554,7 +572,7 @@ header {
     cursor: not-allowed;
     filter: grayscale(0.4);
     transform: none;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    box-shadow: none;
 }
 
 
@@ -573,12 +591,12 @@ header {
     padding: 32px 24px 36px;
 
     border-radius: var(--radius-lg);
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.65);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
-    border: 1px solid #000000;
-    border-top: 2px solid #000000;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    border: 1px solid var(--sv-border);
+    border-top: 2px solid var(--sv-accent);
+    box-shadow: 0 8px 24px rgba(16,16,20,0.05);
 }
 
 
@@ -606,17 +624,18 @@ header {
     height: 34px;
     border-radius: var(--radius-sm);
     background: #ffffff;
-    border: 1px solid #000000;
+    border: 1px solid var(--sv-border);
     color: #000000;
     font-size: 18px;
     cursor: pointer;
     user-select: none;
-    transition: background var(--transition), border-color var(--transition);
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 
 .cal-nav:hover {
-    background: #000000;
-    border-color: #000000;
+    background: var(--sv-accent);
+    border-color: var(--sv-accent);
+    color: #ffffff;
 }
 
 
@@ -633,7 +652,7 @@ header {
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
-    color: #000000;
+    color: var(--sv-muted);
     padding: 4px 0;
 }
 
@@ -657,7 +676,7 @@ header {
     color: #000000;
 
     background: #ffffff;
-    border: 1px solid #000000;
+    border: 1px solid var(--sv-border);
 
     cursor: pointer;
     position: relative;
@@ -666,16 +685,16 @@ header {
 }
 
 .cal-cell:hover:not(.empty):not(.past) {
-    background: #ffffff;
-    border-color: #000000;
+    background: var(--sv-border-soft);
+    border-color: var(--sv-accent);
     color: #000000;
     transform: scale(1.08);
 }
 
 /* Empty spacer cells */
 .cal-cell.empty {
-    background: #ffffff;
-    border-color: #000000;
+    background: transparent;
+    border-color: transparent;
     cursor: default;
 }
 
@@ -685,19 +704,19 @@ header {
     cursor: not-allowed;
 }
 
-/* Today */
+/* Today — a quiet accent ring, distinct from "selected" */
 .cal-cell.today {
     background: #ffffff;
-    border-color: #000000;
+    border-color: var(--sv-accent);
     color: #000000;
     font-weight: 600;
 }
 
 /* Booked / unavailable */
 .cal-cell.booked {
-    background: #ffffff;
-    border-color: #000000;
-    color: #000000;
+    background: var(--sv-border-soft);
+    border-color: var(--sv-border);
+    color: var(--sv-muted);
     cursor: not-allowed;
 }
 
@@ -710,15 +729,17 @@ header {
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: #000000;
+    background: var(--sv-muted);
 }
 
-/* Selected date */
+/* Selected date — filled dark pill with a glow, so it's unmistakable
+   instead of reading the same as every other open day. */
 .cal-cell.selected {
-    background: #ffffff;
-    border: 2px solid #000000;
-    color: #000000;
-    font-weight: 600;
+    background: var(--sv-accent);
+    border: 2px solid var(--sv-accent);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 0 0 3px rgba(26,26,26,0.15);
 }
 
 .cal-cell.selected::after {
@@ -730,7 +751,7 @@ header {
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: #000000;
+    background: #ffffff;
 }
 
 
@@ -748,7 +769,7 @@ header {
     align-items: center;
     gap: 7px;
     font-size: 11px;
-    color: #000000;
+    color: var(--sv-muted);
 }
 
 .leg-dot {
@@ -762,7 +783,7 @@ header {
 /* ── Divider ─────────────────────────────────────────────────────────────── */
 .cal-divider {
     border: none;
-    border-top: 1px solid #000000;
+    border-top: 1px solid var(--sv-border-soft);
     margin: 22px 0 18px;
 }
 
@@ -780,7 +801,7 @@ header {
 
 .sel-label {
     font-size: 13px;
-    color: #000000;
+    color: var(--sv-muted);
 }
 
 .sel-date {
@@ -827,20 +848,22 @@ header {
 
 .slot-btn {
     padding: 12px 10px;
-    border: 1.5px solid #000000;
+    border: 1.5px solid var(--sv-border);
     border-radius: 8px;
     background: #ffffff;
     color: #000000;
     font-weight: 600;
     font-size: 0.85rem;
     text-align: center;
-    transition: opacity 0.2s ease;
+    box-shadow: 0 1px 2px rgba(16,16,20,0.03);
+    transition: opacity 0.2s ease, border-color 0.2s ease;
 }
 
 .slot-btn--taken {
-    background: #000000;
-    color: #ffffff;
-    opacity: 0.55;
+    background: var(--sv-border-soft);
+    border-color: var(--sv-border);
+    color: var(--sv-muted);
+    opacity: 0.7;
     text-decoration: line-through;
 }
 

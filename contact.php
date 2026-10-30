@@ -778,5 +778,8 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
+<script src="realtime-poll.js"></script>
+<script>startRealtimePollUser();</script>
+
 </body>
 </html>

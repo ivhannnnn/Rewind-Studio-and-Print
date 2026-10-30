@@ -32,6 +32,14 @@
     --blur:       blur(22px);
     --shadow:     0 8px 32px rgba(0,0,0,0.45);
     --shadow-lg:  0 20px 60px rgba(0,0,0,0.55);
+
+    /* Soft neutral palette for form chrome — borders/hints no longer have
+       to be flat black, which was reading as harsh next to the glass
+       cards elsewhere on the page. */
+    --bv-border:      #e4e4e7;
+    --bv-border-soft: #ececef;
+    --bv-muted:       #6b6b73;
+    --bv-accent:      #1a1a1a;
 }
 
 html { scroll-behavior: smooth; }
@@ -222,15 +230,15 @@ header {
 }
 
 .success {
-    background: #ffffff;
-    border: 1px solid #000000;
-    color: #000000;
+    background: var(--success-bg, #e6f7ee);
+    border: 1px solid #bfe9d3;
+    color: var(--success, #0f9d5c);
 }
 
 .error {
-    background: #ffffff;
-    border: 1px solid #000000;
-    color: #000000;
+    background: var(--danger-bg, #fdeaec);
+    border: 1px solid #f3c7cc;
+    color: var(--danger, #e0374b);
 }
 
 
@@ -239,8 +247,9 @@ header {
     padding: 24px 28px;
     border-radius: var(--radius-md);
     background: #ffffff;
-    border: 1px solid #000000;
-    border-left: 3px solid #000000;
+    border: 1px solid var(--bv-border);
+    border-left: 3px solid var(--bv-accent);
+    box-shadow: 0 8px 24px rgba(16,16,20,0.05);
     margin-bottom: 24px;
 }
 
@@ -257,7 +266,7 @@ header {
     justify-content: space-between;
     align-items: center;
     padding: 10px 0;
-    border-bottom: 1px solid #000000;
+    border-bottom: 1px solid var(--bv-border-soft);
     font-size: 0.9rem;
 }
 
@@ -279,7 +288,8 @@ header {
     padding: 24px 28px;
     border-radius: var(--radius-md);
     background: #ffffff;
-    border: 1px solid #000000;
+    border: 1px solid var(--bv-border);
+    box-shadow: 0 8px 24px rgba(16,16,20,0.05);
     margin-bottom: 36px;
 }
 
@@ -299,7 +309,8 @@ header {
     margin-bottom: 10px;
     border-radius: var(--radius-sm);
     background: #ffffff;
-    border-left: 3px solid #000000;
+    border: 1px solid var(--bv-border-soft);
+    border-left: 3px solid var(--bv-accent);
     font-size: 0.9rem;
     color: #000000;
     transition: background var(--transition), border-color var(--transition);
@@ -308,17 +319,16 @@ header {
 .step:last-child { margin-bottom: 0; }
 
 .step:hover {
-    background: #f2f2f2;
-    border-left-color: #000000;
+    background: var(--bv-border-soft);
 }
 
 .step-num {
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: #ffffff;
-    border: 1px solid #000000;
-    color: #000000;
+    background: var(--bv-accent);
+    border: 1px solid var(--bv-accent);
+    color: #ffffff;
     font-size: 0.75rem;
     font-weight: 700;
     display: flex;
@@ -358,13 +368,14 @@ textarea {
     width: 100%;
     max-width: 100%;
     padding: 13px 16px;
-    border-radius: var(--radius-sm);
-    border: 1px solid #000000;
+    border-radius: 12px;
+    border: 1px solid var(--bv-border);
     background: #ffffff;
     color: #000000;
     font-family: 'Inter', sans-serif;
     font-size: 0.9rem;
     outline: none;
+    box-shadow: 0 1px 2px rgba(16,16,20,0.03);
     transition: border-color var(--transition), box-shadow var(--transition),
                 background var(--transition);
     appearance: none;
@@ -385,9 +396,9 @@ textarea::placeholder { color: #000000; }
 
 input:focus,
 textarea:focus {
-    border-color: #000000;
+    border-color: var(--bv-accent);
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(0,0,0,0.12);
+    box-shadow: 0 0 0 3px rgba(26,26,26,0.08);
 }
 
 /* Keep the calendar/time picker icon dark and visible against the
@@ -423,9 +434,10 @@ textarea { resize: vertical; min-height: 120px; }
     align-items: center;
     width: 100%;
     max-width: 100%;
-    border-radius: var(--radius-sm);
-    border: 1px solid #000000;
+    border-radius: 12px;
+    border: 1px solid var(--bv-border);
     background: #ffffff;
+    box-shadow: 0 1px 2px rgba(16,16,20,0.03);
     transition: border-color var(--transition), box-shadow var(--transition),
                 background var(--transition);
     overflow: hidden;
@@ -433,9 +445,9 @@ textarea { resize: vertical; min-height: 120px; }
 }
 
 .phone-field:focus-within {
-    border-color: #000000;
+    border-color: var(--bv-accent);
     background: #ffffff;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    box-shadow: 0 0 0 3px rgba(26,26,26,0.08);
 }
 
 .phone-prefix {
@@ -443,8 +455,8 @@ textarea { resize: vertical; min-height: 120px; }
     align-items: center;
     gap: 7px;
     padding: 13px 14px;
-    background: #ffffff;
-    border-right: 1px solid #000000;
+    background: var(--bv-border-soft);
+    border-right: 1px solid var(--bv-border);
     color: #000000;
     font-weight: 600;
     font-size: 0.9rem;
@@ -494,7 +506,7 @@ textarea { resize: vertical; min-height: 120px; }
     display: block;
     margin-top: 7px;
     font-size: 0.78rem;
-    color: #000000;
+    color: var(--bv-muted);
     letter-spacing: 0.01em;
 }
 
@@ -582,10 +594,11 @@ textarea { resize: vertical; min-height: 120px; }
 .calendar-card {
     padding: 22px 22px 20px;
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.65);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
-    border: 1px solid #000000;
+    border: 1px solid var(--bv-border);
+    box-shadow: 0 8px 24px rgba(16,16,20,0.05);
     margin-bottom: 20px;
 }
 
@@ -621,17 +634,17 @@ textarea { resize: vertical; min-height: 120px; }
     height: 30px;
     border-radius: 50%;
     background: #ffffff;
-    border: 1px solid #000000;
+    border: 1px solid var(--bv-border);
     color: #000000;
     font-size: 0.72rem;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: border-color 0.2s ease, color 0.2s ease;
+    transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
-.cal-nav-btn:hover { border-color: #000000; color: #000000; }
+.cal-nav-btn:hover { border-color: var(--bv-accent); transform: translateY(-1px); }
 
 .cal-month-label {
     font-size: 0.85rem;
@@ -665,8 +678,8 @@ textarea { resize: vertical; min-height: 120px; }
 
 .cal-cell {
     aspect-ratio: 1;
-    border-radius: 8px;
-    border: 1px solid #000000;
+    border-radius: 9px;
+    border: 1px solid var(--bv-border);
     background: #ffffff;
     color: #000000;
     font-size: 0.78rem;
@@ -674,18 +687,19 @@ textarea { resize: vertical; min-height: 120px; }
     cursor: default;
 }
 
-.cal-cell--blank { background: #ffffff; }
+.cal-cell--blank { background: transparent; border-color: transparent; }
 
 .cal-cell--open {
     cursor: pointer;
-    border-color: #000000;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    border-color: var(--bv-border);
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
 .cal-cell--open:hover {
-    border-color: #000000;
-    background: #000000;
-    color: #ffffff;
+    border-color: var(--bv-accent);
+    background: var(--bv-border-soft);
+    color: #000000;
+    transform: translateY(-1px);
 }
 
 .cal-cell--past {
@@ -715,11 +729,14 @@ textarea { resize: vertical; min-height: 120px; }
     pointer-events: none;
 }
 
+/* Filled dark pill with a glow, so the picked date is unmistakable at a
+   glance — it used to render identically to an unselected open day. */
 .cal-cell--selected {
-    background: #ffffff;
-    color: #000000;
+    background: var(--bv-accent);
+    color: #ffffff;
     font-weight: 700;
-    border-color: #000000;
+    border-color: var(--bv-accent);
+    box-shadow: 0 0 0 3px rgba(26,26,26,0.15);
     text-decoration: none;
 }
 
@@ -728,7 +745,7 @@ textarea { resize: vertical; min-height: 120px; }
     gap: 16px;
     margin-top: 14px;
     font-size: 0.74rem;
-    color: #000000;
+    color: var(--bv-muted);
 }
 
 .cal-legend span { display: flex; align-items: center; gap: 6px; }
@@ -740,7 +757,7 @@ textarea { resize: vertical; min-height: 120px; }
     border-radius: 3px;
 }
 
-.cal-dot--selected { background: #000000; }
+.cal-dot--selected { background: var(--bv-accent); }
 .cal-dot--booked    { background: #ececec; border: 1px solid #9a9a9a; }
 
 .cal-selected-readout {
@@ -754,9 +771,9 @@ textarea { resize: vertical; min-height: 120px; }
     margin-top: 8px;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #000000;
-    background: #ffffff;
-    border: 1px solid #000000;
+    color: var(--danger, #e0374b);
+    background: var(--danger-bg, #fdeaec);
+    border: 1px solid #f3c7cc;
     border-radius: var(--radius-sm);
     padding: 8px 12px;
 }
@@ -792,20 +809,27 @@ textarea { resize: vertical; min-height: 120px; }
 .slot-btn {
     padding: 12px 6px;
     white-space: nowrap;
-    border: 1.5px solid #000000;
+    border: 1.5px solid var(--bv-border);
     border-radius: var(--radius-sm);
     background: #ffffff;
     color: #000000;
     font-weight: 600;
     font-size: 0.88rem;
     cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
+    box-shadow: 0 1px 2px rgba(16,16,20,0.03);
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+                transform 0.15s ease, opacity 0.2s ease, box-shadow 0.2s ease;
 }
 
-.slot-btn:hover:not(:disabled) { transform: translateY(-2px); }
+.slot-btn:hover:not(:disabled) {
+    border-color: var(--bv-accent);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(16,16,20,0.1);
+}
 
 .slot-btn--selected {
-    background: #000000;
+    background: var(--bv-accent);
+    border-color: var(--bv-accent);
     color: #ffffff;
 }
 
@@ -876,12 +900,11 @@ textarea { resize: vertical; min-height: 120px; }
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding-top: 4px;
-}
-.field-section + .field-section {
-    margin-top: 6px;
-    padding-top: 16px;
-    border-top: 1px dashed rgba(0, 0, 0, 0.25);
+    padding: 18px 20px 20px;
+    border: 1px solid var(--bv-border-soft);
+    border-radius: 14px;
+    background: rgba(255,255,255,0.55);
+    box-shadow: 0 1px 2px rgba(16,16,20,0.03);
 }
 .field-section-title {
     margin: 0;

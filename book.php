@@ -179,11 +179,12 @@ $studio_slots_json     = json_encode($studio_slots);
             display: flex;
             gap: 10px;
             align-items: flex-start;
-            padding: 12px 14px;
+            padding: 14px 16px;
             margin: 0;
             background: #fff8e1;
-            border: 1px solid #000;
-            border-radius: 10px;
+            border: 1px solid #f0dca0;
+            border-radius: 12px;
+            box-shadow: 0 1px 2px rgba(16,16,20,0.03);
             font-size: .88rem;
             line-height: 1.4;
         }
@@ -492,8 +493,9 @@ $studio_slots_json     = json_encode($studio_slots);
                         <input type="text" id="client_address" name="client_address" placeholder="Your home address" maxlength="255" required>
                     </div>
                     <div class="form-group">
-                        <label for="coordination_name">Coordination Name <span style="font-weight:400;">(if you already have a wedding coordinator)</span></label>
+                        <label for="coordination_name">Coordination Name</label>
                         <input type="text" id="coordination_name" name="coordination_name" placeholder="Coordinator's name (optional)" maxlength="255">
+                        <small class="field-hint">If you already have a wedding coordinator</small>
                     </div>
                 </div>
             </div>
@@ -515,9 +517,21 @@ $studio_slots_json     = json_encode($studio_slots);
                         <label for="reception">Reception<?= $needsChurchRecept ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
                         <input type="text" id="reception" name="reception" placeholder="Reception venue" maxlength="255"<?= $needsChurchRecept ? ' required' : '' ?>>
                     </div>
+                </div>
+
+                <!-- Prenup: date picker + location (both optional) -->
+                <div class="form-row">
                     <div class="form-group">
-                        <label for="prenup_info">Prenup (if any)</label>
-                        <input type="text" id="prenup_info" name="prenup_info" placeholder="Date/location, if you have one booked">
+                        <label for="prenup_date">
+                            <i class="fas fa-calendar-days" style="color:#000000;margin-right:6px;"></i>Prenup Date <span style="font-weight:400;">(if any)</span>
+                        </label>
+                        <input type="date" id="prenup_date" name="prenup_date" min="<?= date('Y-m-d') ?>">
+                    </div>
+                    <div class="form-group">
+                        <label for="prenup_location">
+                            <i class="fas fa-location-dot" style="color:#000000;margin-right:6px;"></i>Prenup Location <span style="font-weight:400;">(if any)</span>
+                        </label>
+                        <input type="text" id="prenup_location" name="prenup_location" placeholder="Where is the prenup shoot?" maxlength="200">
                     </div>
                 </div>
             </div>

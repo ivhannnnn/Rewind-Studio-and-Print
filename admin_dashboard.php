@@ -79,36 +79,36 @@ include __DIR__ . "/notify_counts.php";
             </a>
             <a href="admin_bookings.php">
                 <i class="fas fa-calendar-check" aria-hidden="true"></i><span>Bookings</span>
-                <?php if ($pending_bookings > 0): ?>
-                    <span class="badge" aria-label="<?= $pending_bookings ?> pending">
-                        <?= $pending_bookings ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="pending_bookings" aria-label="<?= $pending_bookings ?> pending"<?= $pending_bookings > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_bookings ?>
+                </span>
             </a>
             <a href="admin_payments.php">
                 <i class="fas fa-credit-card" aria-hidden="true"></i><span>Payments</span>
+                <span class="badge" data-badge="pending_payments" aria-label="<?= $pending_payments ?> pending verification"<?= $pending_payments > 0 ? '' : ' hidden' ?>>
+                    <?= $pending_payments ?>
+                </span>
             </a>
             <a href="admin_messages.php">
                 <i class="fas fa-envelope" aria-hidden="true"></i><span>Messages</span>
-                <?php if ($unread_messages > 0): ?>
-                    <span class="badge" aria-label="<?= $unread_messages ?> unread">
-                        <?= $unread_messages ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="unread_messages" aria-label="<?= $unread_messages ?> unread"<?= $unread_messages > 0 ? '' : ' hidden' ?>>
+                    <?= $unread_messages ?>
+                </span>
             </a>
             <a href="admin_users.php">
                 <i class="fas fa-users" aria-hidden="true"></i><span>Users</span>
+                <span class="badge" data-badge="new_users_count" aria-label="<?= $new_users_count ?> new"<?= $new_users_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_users_count ?>
+                </span>
             </a>
             <a href="admin_sales_report.php">
                 <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span>
             </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
-                <?php if ($new_contact_count > 0): ?>
-                    <span class="badge" aria-label="<?= $new_contact_count ?> new">
-                        <?= $new_contact_count ?>
-                    </span>
-                <?php endif; ?>
+                <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>>
+                    <?= $new_contact_count ?>
+                </span>
             </a>
             <a href="logout.php" class="nav-logout">
                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log Out</span>
