@@ -267,6 +267,9 @@ header {
     color: #000000;
     max-width: 500px;
     margin-bottom: 36px;
+    text-align: justify;
+    text-justify: inter-word;
+    hyphens: auto;
 }
 
 /* Hero button */

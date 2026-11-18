@@ -2,6 +2,7 @@
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
 require_once __DIR__ . '/downpayment_helpers.php';
+require_once __DIR__ . '/pricing_helpers.php';
 
 // Free up dates held by Approved bookings that were never paid within 7 days
 expire_overdue_downpayments($conn);
@@ -22,77 +23,43 @@ $displayName = $_SESSION['user']['full_name'] ?? $_SESSION['guest_name'] ?? 'Gue
 
 $service = htmlspecialchars($_GET['service'] ?? 'Selected Service');
 
-// Prenup / portrait packages have no church or reception, so those two fields
-// are only required for the other wedding & event packages.
-$prenupPackages    = ['Diamond Package', 'Pearl Package', 'Amethyst Package'];
-
-// Debut packages only need date, time, location, contact number and notes -
-// none of the wedding-specific fields (address, coordinator, church, ...).
-$debutPackages = ['Gen Z', 'Gen Alpha', 'Gen Beta'];
-$isDebut       = in_array($_GET['service'] ?? '', $debutPackages, true);
-$needsChurchRecept = !in_array($_GET['service'] ?? '', $prenupPackages, true);
-
-$prices = [
-    // Wedding photo & video packages
-    "Silver Package"   => ['price' => 29999, 'category' => 'event'],
-    "Gold Package"     => ['price' => 32999, 'category' => 'event'],
-    "Platinum Package" => ['price' => 38999, 'category' => 'event'],
-
-    // Prenup / portrait packages
-    "Diamond Package"  => ['price' => 19999, 'category' => 'event'],
-    "Pearl Package"    => ['price' => 14499, 'category' => 'event'],
-    "Amethyst Package" => ['price' => 7999,  'category' => 'event'],
-
-    // Debut (on-the-day) packages
-    "Gen Z"     => ['price' => 27499, 'category' => 'event'],
-    "Gen Alpha" => ['price' => 30499, 'category' => 'event'],
-    "Gen Beta"  => ['price' => 36499, 'category' => 'event'],
-
-    // Pre-Birthday (pre-debut) studio & outdoor sessions
-    "Photo Studio Only — Package 1" => ['price' => 3500, 'category' => 'studio'],
-    "Photo Studio Only — Package 2" => ['price' => 4500, 'category' => 'studio'],
-    "Photo Studio Only — Package 3" => ['price' => 5500, 'category' => 'studio'],
-    "Outdoor (Pre-Debut)"           => ['price' => 7500, 'category' => 'studio'],
-
-    // Family shoot
-    "Family Shoot — Quick Session" => ['price' => 2200, 'category' => 'studio'],
-    "Family Shoot — Full Session"  => ['price' => 3500, 'category' => 'studio'],
-
-    // Other services
-    "Graduation"    => ['price' => 3500, 'category' => 'studio'],
-    "Studio Rental" => ['price' => 1000, 'category' => 'studio'],
-    "Maternity"     => ['price' => 4500, 'category' => 'studio'],
-    "Newborn"       => ['price' => 6500, 'category' => 'studio'],
-];
+// Current prices come from pricing_helpers.php (editable in admin_pricing.php).
+$prices = get_service_prices($conn);
 
 // The 5 fixed time slots studio bookings choose from.
 $studio_slots = ['9:00-10:00 am', '10:30-11:30 am', '1:00-2:00 pm', '2:30-3:30 pm', '4:00-5:00 pm'];
 
 
 $service_key  = $_GET['service'] ?? '';
-$service_info = $prices[$service_key] ?? ['price' => 0, 'category' => 'event'];
+$service_info = $prices[$service_key] ?? null;
+
+// Unknown, hidden or expired service — send them back to pick one.
+if ($service_info === null) {
+    header("Location: services.php");
+    exit();
+}
+
 $price        = $service_info['price'];
 $category     = $service_info['category'];
 $is_studio    = ($category === 'studio');
+$bookingForm  = $service_info['booking_form'];
 
-// Only the Pre-Birthday / Pre-Debut sessions are actually tied to a
-// celebrant's birthday — Studio Rental, Family Shoot, Graduation,
-// Maternity, and Newborn have no birthday to record.
-$birthdayRelatedServices = [
-    'Photo Studio Only — Package 1',
-    'Photo Studio Only — Package 2',
-    'Photo Studio Only — Package 3',
-    'Outdoor (Pre-Debut)',
-];
-$show_birthday_field = in_array($service_key, $birthdayRelatedServices, true);
+// Which fields to ask for is set per service on admin_services.php:
+//   studio_birthday — studio session that also records the celebrant's birthday
+//   studio_rental   — studio space only, no per-person fee
+//   prenup          — event without required church / reception
+//   debut           — event that only needs date, time, location, phone, notes
+$show_birthday_field = ($bookingForm === 'studio_birthday');
+$isDebut             = ($bookingForm === 'debut');
+$needsChurchRecept   = ($bookingForm === 'wedding');
 $downPayment  = $price * 0.30;
 
-// Every studio service covers up to 5 pax; every additional person is
-// +₱100 (this mirrors the same rate process_booking.php enforces
+// Every studio service covers up to $freePaxLimit pax; every additional
+// person costs $extraPersonRate (this mirrors the same rate process_booking.php enforces
 // server-side — see there for the authoritative calculation).
-$appliesExtraFee = $is_studio && $service_key !== 'Studio Rental'; // Studio Rental is not charged per person
-$freePaxLimit    = 5;
-$extraPersonRate = 100;
+$appliesExtraFee = $is_studio && $bookingForm !== 'studio_rental'; // studio rentals are not charged per person
+$freePaxLimit    = PRICING_FREE_PAX_LIMIT;
+$extraPersonRate = get_extra_person_rate($conn);
 
 // Pre-fill the date if the user picked one on the homepage first.
 $prefillDate = '';
@@ -451,9 +418,9 @@ $studio_slots_json     = json_encode($studio_slots);
                         <label for="family_count">Total # of People<?= $appliesExtraFee ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
                         <input type="number" id="family_count" name="family_count" min="1" placeholder="e.g. 4"<?= $appliesExtraFee ? ' required' : '' ?>>
                         <?php if ($appliesExtraFee): ?>
-                        <small class="field-hint">Up to 5 included. Extra person: +₱100 each beyond 5. 3 years old and below shoot free.</small>
+                        <small class="field-hint">Up to <?= (int) $freePaxLimit ?> included. Extra person: +<?= htmlspecialchars(pricing_peso($extraPersonRate), ENT_QUOTES, 'UTF-8') ?> each beyond <?= (int) $freePaxLimit ?>. 3 years old and below shoot free.</small>
                         <?php else: ?>
-                        <small class="field-hint">No extra-person fee for Studio Rental.</small>
+                        <small class="field-hint">No extra-person fee for this service.</small>
                         <?php endif; ?>
                     </div>
                     <?php if ($show_birthday_field): ?>
@@ -822,7 +789,7 @@ $studio_slots_json     = json_encode($studio_slots);
 </script>
 
 <script>
-    // ── Studio services: live extra-person fee (+₱100 per pax beyond 5) ────
+    // ── Studio services: live extra-person fee (admin-set rate per pax beyond the limit) ────
     // This is a preview only — process_booking.php recalculates the real
     // fee server-side from the submitted family_count, so this can't be
     // tampered with to lower the actual down payment.
@@ -831,9 +798,9 @@ $studio_slots_json     = json_encode($studio_slots);
         if (!familyCountInput) return; // not a studio booking
 
         const appliesExtraFee = <?= $appliesExtraFee ? 'true' : 'false' ?>;
-        const basePrice       = <?= (int) $price ?>;
+        const basePrice       = <?= json_encode((float) $price) ?>;
         const freePaxLimit    = <?= (int) $freePaxLimit ?>;
-        const extraPersonRate = <?= (int) $extraPersonRate ?>;
+        const extraPersonRate = <?= json_encode((float) $extraPersonRate) ?>;
 
         if (!appliesExtraFee) return; // event/wedding packages don't charge per-head
 
@@ -878,6 +845,9 @@ toggle?.addEventListener('click', () => {
 
 </main><!-- /.main -->
 </div><!-- /.admin-layout -->
+
+<script src="realtime-poll.js"></script>
+<script>startRealtimePollUser();</script>
 
 </body>
 </html>

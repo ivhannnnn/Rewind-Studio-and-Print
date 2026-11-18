@@ -1015,3 +1015,28 @@ header {
     .footer-section,
     .footer-section.center { width: 100%; }
 }
+
+/* ── Equal price-box alignment ───────────────────────────────────────────────
+   The card body stretches to fill the card, and the price box is pushed to
+   the bottom of it, so price boxes line up across a row even when one card's
+   description or feature list is longer than the others. */
+.card .service-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+.card .service-body > .price-card {
+    margin-top: auto;
+}
+
+/* Justified body text */
+.description,
+.package-note,
+.fee-notice {
+    text-align: justify;
+    text-justify: inter-word;
+    hyphens: auto;
+}
+.card .service-body > .package-note {
+    margin: 14px 0 18px;
+}

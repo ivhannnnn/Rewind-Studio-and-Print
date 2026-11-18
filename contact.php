@@ -313,14 +313,12 @@ if ($ids) {
         $my_messages[] = $row;
     }
 
-    // Viewing this page counts as having seen any reply — clears the
-    // "new reply" sidebar badge (see public_sidebar.php / customer_sidebar.php).
-    $seenStmt = $conn->prepare(
-        "UPDATE contact_messages SET customer_seen=1
-          WHERE id IN ($placeholders) AND status='replied'"
-    );
-    $seenStmt->bind_param($types, ...$ids);
-    $seenStmt->execute();
+    // NOTE: customer_seen is no longer cleared just by loading this page —
+    // that cleared the "new reply" sidebar badge the instant the nav link
+    // was clicked, before the customer had actually read anything. It's now
+    // marked seen per-message, only once the reply actually scrolls into
+    // view in the browser (see mark_contact_seen.php and the
+    // IntersectionObserver below).
 
     // Pull every admin reply (there can be more than one now) for these messages
     $stmt = $conn->prepare(
@@ -542,7 +540,8 @@ $faqs = [
             <p>Here's what you've sent us. Once our team replies, you'll see it below — no need to check your email.</p>
         </div>
 
-        <div class="my-messages-list" id="my-messages-list">
+        <div class="my-messages-list" id="my-messages-list"
+             data-csrf="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
             <?php foreach ($my_messages as $mm): ?>
                 <div class="my-message-card" data-message-id="<?= (int) $mm['id'] ?>">
                     <div class="my-message-top">
@@ -775,6 +774,54 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     setInterval(pollContactMessages, 4000);
+})();
+
+// ── Clear the "new reply" sidebar badge per-message, only once the
+// customer actually scrolls that reply into view (not just by landing on
+// this page via the nav link) — see mark_contact_seen.php. ────────────────
+(function () {
+    const list = document.getElementById('my-messages-list');
+    if (!list || !('IntersectionObserver' in window)) return;
+
+    const csrfToken = list.dataset.csrf || '';
+    const reported = new Set();
+    const pending = new Map();
+
+    function reportSeen(id) {
+        if (reported.has(id)) return;
+        reported.add(id);
+        fetch('mark_contact_seen.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'contact_message_id=' + encodeURIComponent(id) + '&csrf_token=' + encodeURIComponent(csrfToken),
+        }).catch(() => {
+            reported.delete(id); // network hiccup — allow a retry on the next intersection
+        });
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            const id = parseInt(entry.target.dataset.messageId, 10);
+            if (!id) return;
+            if (entry.isIntersecting) {
+                if (pending.has(id) || reported.has(id)) return;
+                // Require ~1.2s of actual visibility, not just a quick scroll-past.
+                pending.set(id, setTimeout(() => {
+                    pending.delete(id);
+                    reportSeen(id);
+                }, 1200));
+            } else {
+                const timer = pending.get(id);
+                if (timer) {
+                    clearTimeout(timer);
+                    pending.delete(id);
+                }
+            }
+        });
+    }, { threshold: 0.6 });
+
+    list.querySelectorAll('.my-message-card').forEach((card) => observer.observe(card));
 })();
 </script>
 

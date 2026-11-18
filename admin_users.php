@@ -205,6 +205,12 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
             <a href="admin_sales_report.php">
                 <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span>
             </a>
+            <a href="admin_pricing.php">
+                <i class="fas fa-tags" aria-hidden="true"></i><span>Pricing</span>
+            </a>
+            <a href="admin_services.php">
+                <i class="fas fa-box-open" aria-hidden="true"></i><span>Services</span>
+            </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
                 <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>>
@@ -401,6 +407,18 @@ toggle?.addEventListener('click', () => {
     const open = sidebar.classList.toggle('open');
     toggle.setAttribute('aria-expanded', open);
 });
+</script>
+
+<script src="realtime-poll.js"></script>
+<script>
+/* Badges only, no auto-reload: this page already clears
+   admin_users_seen_at on every load (see top of file), so an unrelated
+   reload here (e.g. triggered by a new booking elsewhere) would silently
+   mark any users who registered in the meantime as "seen" before the
+   admin ever looked at them. Passing an empty field list keeps the
+   sidebar badges (Bookings/Payments/Messages/Customer Service) live
+   without ever reloading this page. */
+startRealtimePoll([]);
 </script>
 
 </body>

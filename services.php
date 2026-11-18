@@ -2,6 +2,7 @@
 require_once __DIR__ . '/session_boot.php';
 include 'db.php';
 require_once __DIR__ . '/downpayment_helpers.php';
+require_once __DIR__ . '/pricing_helpers.php';
 
 // Free up dates held by Approved bookings that were never paid within 7 days
 expire_overdue_downpayments($conn);
@@ -10,267 +11,42 @@ expire_overdue_downpayments($conn);
 $current = basename($_SERVER['PHP_SELF']);
  
 // ── Services list ─────────────────────────────────────────────────────────────
-// NOTE: Move this to a `services` DB table and replace with mysqli_query()
-//       to let admins manage services without editing code.
+// Services, sections, prices and promos all come from the database and are
+// managed by admins on admin_services.php ("Services") and admin_pricing.php ("Pricing").
+$extraPersonRate = get_extra_person_rate($conn);
+$freePaxLimit    = PRICING_FREE_PAX_LIMIT;
 
-// ═══════════════════════════════════════════════════════════════════════════
-// STUDIO SERVICES — in-studio / personal sessions
-// ═══════════════════════════════════════════════════════════════════════════
+$serviceSections = [];   // category => [section + 'items' => [...]]
+foreach (get_service_sections($conn) as $sec) {
+    if (!$sec['is_active']) {
+        continue;
+    }
+    $sec['items'] = [];
+    $serviceSections[$sec['category']][$sec['id']] = $sec;
+}
+foreach (get_service_prices($conn) as $svc) {   // bookable services only
+    foreach ($serviceSections as $cat => $secs) {
+        if (isset($secs[$svc['section_id']])) {
+            $serviceSections[$cat][$svc['section_id']]['items'][] = $svc;
+        }
+    }
+}
+// Drop sections that have nothing to show (e.g. an empty Promos section).
+foreach ($serviceSections as $cat => $secs) {
+    $serviceSections[$cat] = array_filter($secs, fn($s) => !empty($s['items']));
+}
+$studioSections = $serviceSections['studio'] ?? [];
 
-// Pre-Birthday (pre-debut) portrait sessions — studio + outdoor tiers
-$preBirthdayPackages = [
-    [
-        'name'     => 'Photo Studio Only — Package 1',
-        'tier'     => 'Pre-Debut · Studio',
-        'icon'     => '',
-        'price'    => 3500,
-        'features' => [
-            '1 Hour Session',
-            '2 Plain Backdrops',
-            '2 Outfits (provided by client)',
-        ],
-    ],
-    [
-        'name'     => 'Photo Studio Only — Package 2',
-        'tier'     => 'Pre-Debut · Studio',
-        'icon'     => '',
-        'price'    => 4500,
-        'features' => [
-            '1 Hour Session',
-            '1 Plain Backdrop',
-            '1 Creative Shot (dark set with projection lights)',
-            '2 Outfits (provided by client)',
-        ],
-    ],
-    [
-        'name'     => 'Photo Studio Only — Package 3',
-        'tier'     => 'Pre-Debut · Studio',
-        'icon'     => '',
-        'price'    => 5500,
-        'features' => [
-            '1 Hour 30 Minute Session',
-            '1 Plain + 1 Theme Backdrop (simple set-up only)',
-            '2 Outfits (provided by client)',
-        ],
-        'note' => 'Must be booked at least 20–30 days before the shoot.',
-    ],
-    [
-        'name'     => 'Outdoor (Pre-Debut)',
-        'icon'     => '',
-        'price'    => 7500,
-        'features' => [
-            '3 Locations and Outfits',
-            '3–5 Hour Session (not a whole-day shoot)',
-            'USB Flash Drive',
-        ],
-    ],
-];
-
-// Family shoot — simple flat tiers, not a "book a package" tier card
-$familyShootPackages = [
-    [
-        'name'  => 'Quick Session',
-        'price' => 2200,
-        'desc'  => '20-minute studio session with 20 enhanced photos.',
-    ],
-    [
-        'name'  => 'Full Session',
-        'price' => 3500,
-        'desc'  => '1-hour studio session with 80–100 enhanced photos.',
-    ],
-];
-$familyShootNote = 'Studio packages cover up to 5 pax. Extra person: +₱100 each. Children 3 years old and below shoot free of charge.';
-
-// À la carte studio services — sample starting rates shown to enable booking
-$studioAlaCarte = [
-    [
-        'name'  => 'Studio Rental',
-        'desc'  => 'Rent our studio space and lighting set-up for your own shoot.',
-        'price' => 1000,
-        'icon'  => '',
-    ],
-    [
-        'name'  => 'Maternity',
-        'desc'  => 'Gentle, elegant portraits celebrating this chapter before baby arrives.',
-        'price' => 4500,
-        'icon'  => '',
-    ],
-    [
-        'name'  => 'Newborn',
-        'desc'  => 'Soft, safe newborn portraits. Edited photos may take up to 1 month to release.',
-        'price' => 6500,
-        'icon'  => '',
-    ],
-];
-
-// ═══════════════════════════════════════════════════════════════════════════
-// EVENTS SERVICES — full event-day coverage
-// ═══════════════════════════════════════════════════════════════════════════
-
-// Wedding photo + video packages (see wedding-packages-reference.jpg)
-// Ordered highest price to lowest, per request.
-$weddingPackages = [
-    [
-        'name'     => 'Platinum Package',
-        'tier'     => 'Prenup + Wedding Day + Video',
-        'icon'     => '',
-        'price'    => 38999,
-        'popular'  => true,
-        'features' => [
-            'Prenup Photoshoot',
-            'Prenup Video',
-            'Wedding Day Photoshoot',
-            'Wedding Video — Same Day Edit Highlights',
-            'Full Video, Ceremony to Reception',
-            '2 Photographers on wedding day',
-            'USB Flash Drive',
-        ],
-        'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
-    ],
-    [
-        'name'     => 'Gold Package',
-        'tier'     => 'Prenup + Wedding Day',
-        'icon'     => '',
-        'price'    => 32999,
-        'features' => [
-            'Prenup Photoshoot',
-            'Wedding Day Photoshoot',
-            'Wedding Video — Same Day Edit Highlights',
-            'Full Video, Ceremony to Reception',
-            '2 Photographers on wedding day',
-            'USB Flash Drive',
-        ],
-        'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
-    ],
-    [
-        'name'     => 'Silver Package',
-        'tier'     => 'Wedding Day Only',
-        'icon'     => '',
-        'price'    => 29999,
-        'features' => [
-            'Wedding Day Photoshoot',
-            'Wedding Video — Same Day Edit Highlights',
-            'Full Video, Ceremony to Reception',
-            '2 Photographers on wedding day',
-            'USB Flash Drive',
-        ],
-        'note' => 'LED screen / LCD projector not included. Highlights posted on FB, max 5 days.',
-    ],
-];
-
-// Prenup / portrait photo packages (see portrait-packages-reference.jpg)
-// Already highest to lowest: Diamond > Pearl > Amethyst.
-$portraitPackages = [
-    [
-        'name'     => 'Diamond Package',
-        'tier'     => 'Prenup and Wedding Day',
-        'icon'     => '',
-        'price'    => 19999,
-        'popular'  => true,
-        'features' => [
-            'Prenup Photoshoot',
-            'Wedding Photo Coverage',
-            '2 Photographers',
-            'Photo Highlights within 5 days',
-            'Full Photos in 12–15 weeks',
-            'All Enhanced Soft Copies',
-            'Flashdrive for Soft Copies',
-        ],
-    ],
-    [
-        'name'     => 'Pearl Package',
-        'tier'     => 'On The Day',
-        'icon'     => '',
-        'price'    => 14499,
-        'features' => [
-            'Wedding Photo Coverage',
-            '2 Photographers',
-            'Photo Highlights within 5 days',
-            'Full Photos in 12–15 weeks',
-            'All Enhanced Soft Copies',
-            'Flashdrive for Soft Copies',
-        ],
-    ],
-    [
-        'name'     => 'Amethyst Package',
-        'tier'     => 'Prenup Only',
-        'icon'     => '',
-        'price'    => 7999,
-        'features' => [
-            'Prenup Photoshoot',
-            'All Enhanced Soft Copies (via link)',
-        ],
-        'addons' => [
-            'Studio, per hour — +₱1,000',
-            'Makeup at our studio — +₱300',
-        ],
-    ],
-];
-
-// Debut — on-the-day (and pre-debut combo) photo & video packages.
-// Ordered highest to lowest. Every tier includes 1 Plain Backdrop for
-// the studio portion of the shoot.
-$debutNote = 'Food, transportation, and accommodation are not included in the package. Any other items or services not explicitly mentioned are also excluded from the package.';
-$debutPackages = [
-    [
-        'name'     => 'Gen Beta',
-        'tier'     => 'Pre-Debut Photo & Video + On-the-Day',
-        'icon'     => '',
-        'price'    => 36499,
-        'features' => [
-            'Pre-Debut Photoshoot',
-            'Pre-Debut Video',
-            'On-the-Day Debut Photoshoot',
-            '1 Plain Backdrop',
-            'Photo Highlights within 4 days',
-            'Video Highlights (SDE)',
-            'Full Video',
-            '16GB Flashdrive',
-        ],
-        'note' => $debutNote,
-    ],
-    [
-        'name'     => 'Gen Alpha',
-        'tier'     => 'Pre-Debut Photo + On-the-Day',
-        'icon'     => '',
-        'price'    => 30499,
-        'features' => [
-            'Pre-Debut Photoshoot',
-            'On-the-Day Debut Photoshoot',
-            '1 Plain Backdrop',
-            'Photo Highlights within 4 days',
-            'Video Highlights (SDE)',
-            'Full Video',
-            '16GB Flashdrive',
-        ],
-        'note' => $debutNote,
-    ],
-    [
-        'name'     => 'Gen Z',
-        'tier'     => 'On-the-Day Only',
-        'icon'     => '',
-        'price'    => 27499,
-        'features' => [
-            'On-the-Day Debut Photoshoot',
-            '1 Plain Backdrop',
-            'Photo Highlights within 4 days',
-            'Video Highlights (SDE)',
-            'Full Video',
-            '16GB Flashdrive',
-        ],
-        'note' => $debutNote,
-    ],
-];
-
-// Anything left over that isn't part of a category above yet
-$services = [
-    [
-        'name'  => 'Graduation',
-        'desc'  => 'Professional graduation photoshoot and coverage to mark your milestone.',
-        'price' => 3500,
-        'icon'  => '',
-    ],
-];
+// Event sections with the same "accordion heading" share one accordion.
+$eventAccordions = [];
+foreach ($serviceSections['event'] ?? [] as $sec) {
+    $heading = trim((string) $sec['group_title']) !== '' ? $sec['group_title'] : $sec['title'];
+    $key = strtolower($heading);
+    if (!isset($eventAccordions[$key])) {
+        $eventAccordions[$key] = ['heading' => $heading, 'icon' => $sec['icon'], 'sections' => []];
+    }
+    $eventAccordions[$key]['sections'][] = $sec;
+}
  
 // ── Calendar / availability data ────────────────────────────────────────────
 // Studio and Events are shown on two SEPARATE calendars here, because they
@@ -337,7 +113,7 @@ if (!$eventsQuery) {
     <title>Our Services – Rewind Studio and Prints</title>
     <link rel="icon" type="image/jpeg" href="logo.jpg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="services_v11.css">
+    <link rel="stylesheet" href="services_v11.css?v=12">
  
     <style>
     /* ── Modal overlay ───────────────────────────────────────────────────── */
@@ -557,6 +333,10 @@ if (!$eventsQuery) {
     }
     .package-group-title:first-child { margin-top: 0; }
 
+    /* ── Promo prices ───────────────────────────────────────────────────── */
+    .price-card .price-was { margin: 6px 0 -4px; color: var(--sv-muted); font-size: .95rem; }
+    .price-card .promo-ends { margin: 6px 0 0; font-size: .78rem; color: var(--sv-warning, #b45309); font-weight: 600; }
+
     /* ── Calendar: a date with 1 of 2 daily event slots taken ───────────── */
     .cal-cell.partial {
         border: 1px dashed var(--sv-warning, #b45309);
@@ -601,130 +381,106 @@ if (!$eventsQuery) {
         <?php endif; ?>
     </div>
 
+<?php if (!empty($_SESSION['booking_error'])): ?>
+    <p class="fee-notice" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+        <?= htmlspecialchars($_SESSION['booking_error'], ENT_QUOTES, 'UTF-8') ?></p>
+    <?php unset($_SESSION['booking_error']); ?>
+<?php endif; ?>
+
 <!-- ═══════════════════════════ PACKAGE HELPERS ══════════════════════════════ -->
 <?php
-/**
- * Renders one tiered package card (used for wedding, portrait & debut groups).
- */
-function render_package_card(array $pkg, bool $loggedIn): void {
-    $downpayment = $pkg['price'] * 0.30;
-    ?>
-    <div class="card package-card<?= !empty($pkg['popular']) ? ' popular' : '' ?>">
+function sv_e($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
 
-        <?php if (!empty($pkg['popular'])): ?>
-            <span class="popular-flag">Most Booked</span>
+/**
+ * Renders one service card. Services with an inclusions list get the tiered
+ * "package" layout; the rest get the simple description layout.
+ */
+function render_service_card(array $svc, bool $loggedIn): void {
+    $downpayment = $svc['price'] * 0.30;
+    $isPackage   = !empty($svc['features']);
+    $badge       = trim((string) $svc['badge']);
+    $bookUrl     = 'book.php?service=' . urlencode($svc['name']);
+    ?>
+    <div class="card<?= ($isPackage || $badge !== '') ? ' package-card' : '' ?><?= $badge !== '' ? ' popular' : '' ?>">
+
+        <?php if ($badge !== ''): ?>
+            <span class="popular-flag"><?= sv_e($badge) ?></span>
         <?php endif; ?>
 
         <div class="service-header">
             <div>
-                <span class="service-icon" aria-hidden="true"><?= $pkg['icon'] ?></span>
-                <h2><?= htmlspecialchars($pkg['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-                <?php if (!empty($pkg['tier'])): ?>
-                    <span class="package-tier"><?= htmlspecialchars($pkg['tier'], ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="service-icon" aria-hidden="true"></span>
+                <h2><?= sv_e($svc['display_name']) ?></h2>
+                <?php if (!empty($svc['tier'])): ?>
+                    <span class="package-tier"><?= sv_e($svc['tier']) ?></span>
                 <?php endif; ?>
-                <span class="status-badge">Available</span>
+                <span class="status-badge"><?= $svc['promo_active'] ? 'Promo' : 'Available' ?></span>
             </div>
         </div>
 
         <div class="service-body">
+            <?php if (!empty($svc['description'])): ?>
+                <p class="description"><?= nl2br(sv_e($svc['description'])) ?></p>
+            <?php endif; ?>
+
+            <?php if ($isPackage): ?>
             <ul class="feature-list">
-                <?php foreach ($pkg['features'] as $feature): ?>
-                    <li><i class="fas fa-check" aria-hidden="true"></i> <?= htmlspecialchars($feature, ENT_QUOTES, 'UTF-8') ?></li>
+                <?php foreach ($svc['features'] as $feature): ?>
+                    <li><i class="fas fa-check" aria-hidden="true"></i> <?= sv_e($feature) ?></li>
                 <?php endforeach; ?>
             </ul>
+            <?php endif; ?>
 
-            <?php if (!empty($pkg['addons'])): ?>
+            <?php if (!empty($svc['addons'])): ?>
                 <div class="addon-box">
                     <small>Add-ons</small>
-                    <?php foreach ($pkg['addons'] as $addon): ?>
-                        <p><?= htmlspecialchars($addon, ENT_QUOTES, 'UTF-8') ?></p>
+                    <?php foreach ($svc['addons'] as $addon): ?>
+                        <p><?= sv_e($addon) ?></p>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
 
+            <?php if (!empty($svc['note'])): ?>
+                <p class="package-note"><i class="fas fa-circle-info" aria-hidden="true"></i> <?= sv_e($svc['note']) ?></p>
+            <?php endif; ?>
+
             <div class="price-card">
-                <small>Package Price</small>
-                <h3>₱<?= number_format($pkg['price'], 2) ?></h3>
+                <small><?= sv_e($svc['price_label']) ?></small>
+                <?php if ($svc['promo_active']): ?>
+                    <p class="price-was"><s>₱<?= number_format($svc['regular_price'], 2) ?></s></p>
+                <?php endif; ?>
+                <h3>₱<?= number_format($svc['price'], 2) ?></h3>
+                <?php if ($svc['promo_active'] && $svc['promo_ends']): ?>
+                    <p class="promo-ends"><i class="fas fa-clock" aria-hidden="true"></i> Promo until <?= sv_e(date('F j, Y', strtotime($svc['promo_ends']))) ?></p>
+                <?php endif; ?>
                 <div class="down-payment">
                     <span>Required Down Payment (30%)</span>
                     <strong>₱<?= number_format($downpayment, 2) ?></strong>
                 </div>
             </div>
-
-            <?php if (!empty($pkg['note'])): ?>
-                <p class="package-note"><i class="fas fa-circle-info" aria-hidden="true"></i> <?= htmlspecialchars($pkg['note'], ENT_QUOTES, 'UTF-8') ?></p>
-            <?php endif; ?>
         </div>
 
-        <?php if ($loggedIn): ?>
-            <a href="book.php?service=<?= urlencode($pkg['name']) ?>"
-               class="btn"
-               title="Book <?= htmlspecialchars($pkg['name'], ENT_QUOTES, 'UTF-8') ?>">
-                Book Appointment
-            </a>
-        <?php else: ?>
-            <a href="book.php?service=<?= urlencode($pkg['name']) ?>" class="btn">Login to Book</a>
-        <?php endif; ?>
-
+        <a href="<?= sv_e($bookUrl) ?>" class="btn" title="Book <?= sv_e($svc['display_name']) ?>">
+            <?= $loggedIn ? 'Book Appointment' : 'Login to Book' ?>
+        </a>
     </div>
     <?php
 }
 
-/**
- * Renders one à la carte service card. If price is null, shows "Contact for
- * pricing" and links to the Contact page instead of the booking flow, since
- * there's no set rate yet to build a down payment / booking around.
- */
-function render_alacarte_card(array $item, bool $loggedIn): void {
-    $hasPrice    = isset($item['price']) && $item['price'] !== null;
-    $downpayment = $hasPrice ? $item['price'] * 0.30 : 0;
+/** Section notice with {pax_limit} / {extra_rate} filled in. */
+function render_section_notice(array $sec, float $extraRate): void {
+    if (trim((string) $sec['notice']) === '') {
+        return;
+    }
     ?>
-    <div class="card">
-        <div class="service-header">
-            <div>
-                <span class="service-icon" aria-hidden="true"><?= $item['icon'] ?? '' ?></span>
-                <h2><?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-                <span class="status-badge">Available</span>
-            </div>
-        </div>
-
-        <div class="service-body">
-            <?php if (!empty($item['desc'])): ?>
-                <p class="description"><?= htmlspecialchars($item['desc'], ENT_QUOTES, 'UTF-8') ?></p>
-            <?php endif; ?>
-
-            <div class="price-card">
-                <?php if ($hasPrice): ?>
-                    <small>Starting Price</small>
-                    <h3>₱<?= number_format($item['price'], 2) ?></h3>
-                    <div class="down-payment">
-                        <span>Required Down Payment (30%)</span>
-                        <strong>₱<?= number_format($downpayment, 2) ?></strong>
-                    </div>
-                <?php else: ?>
-                    <small>Pricing</small>
-                    <h3>Contact for rates</h3>
-                <?php endif; ?>
-            </div>
-        </div>
-
-        <?php if (!$hasPrice): ?>
-            <a href="contact.php" class="btn">Ask About Rates</a>
-        <?php elseif ($loggedIn): ?>
-            <a href="book.php?service=<?= urlencode($item['name']) ?>"
-               class="btn"
-               title="Book <?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>">
-                Book Appointment
-            </a>
-        <?php else: ?>
-            <a href="book.php?service=<?= urlencode($item['name']) ?>" class="btn">Login to Book</a>
-        <?php endif; ?>
-    </div>
+    <p class="fee-notice">
+        <i class="fas fa-circle-info" aria-hidden="true"></i>
+        <?= sv_e(pricing_fill_notice($sec['notice'], $extraRate)) ?>
+    </p>
     <?php
 }
 $loggedIn = isset($_SESSION['user']);
 ?>
-
 <!-- ═══════════════════════════ CATEGORY TABS ════════════════════════════════ -->
 <div class="category-tabs" role="tablist" aria-label="Service categories">
     <button type="button" class="category-tab active" id="tabStudio" role="tab"
@@ -739,78 +495,21 @@ $loggedIn = isset($_SESSION['user']);
 
 <!-- ═══════════════════════════ STUDIO SERVICES PANEL ════════════════════════ -->
 <div class="category-panel" id="panelStudio" role="tabpanel" aria-labelledby="tabStudio">
-
+    <?php if (!$studioSections): ?>
+        <p class="calendar-subtitle">No studio services are available right now.</p>
+    <?php endif; ?>
+    <?php foreach ($studioSections as $sec): ?>
     <section class="package-section">
         <div class="section-heading">
-            <h2>Studio Rental, Maternity &amp; Newborn</h2>
-            <p>Studio sessions.</p>
+            <h2><?= sv_e($sec['title']) ?></h2>
+            <?php if (!empty($sec['subtitle'])): ?><p><?= sv_e($sec['subtitle']) ?></p><?php endif; ?>
         </div>
         <div class="services">
-            <?php foreach ($studioAlaCarte as $item): render_alacarte_card($item, $loggedIn); endforeach; ?>
-            <?php foreach ($services as $item): render_alacarte_card($item, $loggedIn); endforeach; ?>
+            <?php foreach ($sec['items'] as $svc): render_service_card($svc, $loggedIn); endforeach; ?>
         </div>
-        <p class="fee-notice">
-            <i class="fas fa-circle-info" aria-hidden="true"></i>
-            Maternity &amp; Newborn cover up to 5 pax. Extra person: +₱100 each. Children 3 years old and below shoot free of charge. No extra-person fee for Studio Rental.
-        </p>
+        <?php render_section_notice($sec, $extraPersonRate); ?>
     </section>
-
-    <section class="package-section">
-        <div class="section-heading">
-            <h2>Debut Package</h2>
-            <p>Studio and outdoor portrait sessions ahead of the big day.</p>
-        </div>
-        <div class="services">
-            <?php foreach ($preBirthdayPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
-        </div>
-        <p class="fee-notice">
-            <i class="fas fa-circle-info" aria-hidden="true"></i>
-            <?= htmlspecialchars($familyShootNote, ENT_QUOTES, 'UTF-8') ?>
-        </p>
-    </section>
-
-    <section class="package-section">
-        <div class="section-heading">
-            <h2>Family Shoot</h2>
-            <p>Simple, relaxed portraits with the whole family.</p>
-        </div>
-        <div class="services">
-            <?php foreach ($familyShootPackages as $fam):
-                $famDown = $fam['price'] * 0.30;
-            ?>
-            <div class="card">
-                <div class="service-header">
-                    <div>
-                        <span class="service-icon" aria-hidden="true"></span>
-                        <h2><?= htmlspecialchars($fam['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-                        <span class="status-badge">Available</span>
-                    </div>
-                </div>
-                <div class="service-body">
-                    <p class="description"><?= htmlspecialchars($fam['desc'], ENT_QUOTES, 'UTF-8') ?></p>
-                    <div class="price-card">
-                        <small>Package Price</small>
-                        <h3>₱<?= number_format($fam['price'], 2) ?></h3>
-                        <div class="down-payment">
-                            <span>Required Down Payment (30%)</span>
-                            <strong>₱<?= number_format($famDown, 2) ?></strong>
-                        </div>
-                    </div>
-                </div>
-                <?php if ($loggedIn): ?>
-                    <a href="book.php?service=<?= urlencode('Family Shoot — ' . $fam['name']) ?>" class="btn">Book Appointment</a>
-                <?php else: ?>
-                    <a href="book.php?service=<?= urlencode('Family Shoot — ' . $fam['name']) ?>" class="btn">Login to Book</a>
-                <?php endif; ?>
-            </div>
-            <?php endforeach; ?>
-        </div>
-        <p class="fee-notice">
-            <i class="fas fa-circle-info" aria-hidden="true"></i>
-            <?= htmlspecialchars($familyShootNote, ENT_QUOTES, 'UTF-8') ?>
-        </p>
-    </section>
-
+    <?php endforeach; ?>
     <!-- ═══════════════════════ STUDIO AVAILABILITY CALENDAR ═══════════════════ -->
     <section class="calendar-section" id="studioCalendarSection">
         <h2>Studio Availability</h2>
@@ -874,67 +573,40 @@ $loggedIn = isset($_SESSION['user']);
 
 <!-- ═══════════════════════════ EVENTS SERVICES PANEL ════════════════════════ -->
 <div class="category-panel" id="panelEvents" role="tabpanel" aria-labelledby="tabEvents" hidden>
-
-    <!-- Wedding — accordion, collapsed by default -->
+    <?php if (!$eventAccordions): ?>
+        <p class="calendar-subtitle">No event packages are available right now.</p>
+    <?php endif; ?>
+    <?php $accIndex = 0; foreach ($eventAccordions as $acc): $accIndex++; $accId = 'acc' . $accIndex; ?>
+    <!-- <?= sv_e($acc['heading']) ?> — accordion, collapsed by default -->
     <section class="package-section accordion-section">
-        <button type="button" class="accordion-header" id="accWeddingBtn"
-                aria-expanded="false" aria-controls="accWeddingBody">
+        <button type="button" class="accordion-header" id="<?= $accId ?>Btn"
+                aria-expanded="false" aria-controls="<?= $accId ?>Body">
             <span class="accordion-header-left">
                 <span class="accordion-icon-badge" aria-hidden="true"></span>
                 <span class="section-heading">
-                    <h2><i class="fas fa-heart" aria-hidden="true"></i> Wedding</h2>
-                    <p class="accordion-tap-hint">Click to view all wedding photo &amp; video packages</p>
+                    <h2><?php if (!empty($acc['icon']) && preg_match('/^fa-[a-z0-9-]+$/', $acc['icon'])): ?><i class="fas <?= $acc['icon'] ?>" aria-hidden="true"></i> <?php endif; ?><?= sv_e($acc['heading']) ?></h2>
+                    <p class="accordion-tap-hint">Click to view all packages</p>
                 </span>
             </span>
             <span class="accordion-caret" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
         </button>
 
-        <div class="accordion-body" id="accWeddingBody" aria-hidden="true">
+        <div class="accordion-body" id="<?= $accId ?>Body" aria-hidden="true">
             <div class="accordion-body-inner">
-
-                <h3 class="package-group-title">Photo &amp; Video Wedding Packages</h3>
-                <div class="services">
-                    <?php foreach ($weddingPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
-                </div>
-                <p class="fee-notice">
-                    <i class="fas fa-circle-info" aria-hidden="true"></i>
-                    We charge an out-of-town fee (OOTF) based on location distance. Transportation and OOTF are
-                    separate charges, as the OOTF serves as compensation for the shooters' travel time.
-                    Transportation, food entrances, and similar costs are not included in the package.
-                </p>
-
-                <h3 class="package-group-title">Prenup &amp; Portrait Packages</h3>
-                <div class="services">
-                    <?php foreach ($portraitPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
-                </div>
-
+                <?php $multi = count($acc['sections']) > 1; foreach ($acc['sections'] as $sec): ?>
+                    <?php if ($multi): ?>
+                        <h3 class="package-group-title"><?= sv_e($sec['title']) ?></h3>
+                    <?php endif; ?>
+                    <?php if (!empty($sec['subtitle'])): ?><p class="calendar-subtitle"><?= sv_e($sec['subtitle']) ?></p><?php endif; ?>
+                    <div class="services">
+                        <?php foreach ($sec['items'] as $svc): render_service_card($svc, $loggedIn); endforeach; ?>
+                    </div>
+                    <?php render_section_notice($sec, $extraPersonRate); ?>
+                <?php endforeach; ?>
             </div>
         </div>
     </section>
-
-    <!-- Debut — accordion, collapsed by default -->
-    <section class="package-section accordion-section">
-        <button type="button" class="accordion-header" id="accDebutBtn"
-                aria-expanded="false" aria-controls="accDebutBody">
-            <span class="accordion-header-left">
-                <span class="accordion-icon-badge" aria-hidden="true"></span>
-                <span class="section-heading">
-                    <h2><i class="fas fa-champagne-glasses" aria-hidden="true"></i> Debut (All Inhanced Soft Copies)</h2>
-                    <p class="accordion-tap-hint">Click to view all debut photo &amp; video packages</p>
-                </span>
-            </span>
-            <span class="accordion-caret" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
-        </button>
-
-        <div class="accordion-body" id="accDebutBody" aria-hidden="true">
-            <div class="accordion-body-inner">
-                <div class="services">
-                    <?php foreach ($debutPackages as $pkg): render_package_card($pkg, $loggedIn); endforeach; ?>
-                </div>
-            </div>
-        </div>
-    </section>
-
+    <?php endforeach; ?>
     <!-- ═══════════════════════ EVENTS BOOKING CALENDAR ═════════════════════════ -->
     <section class="calendar-section">
         <h2>Events Booking Calendar</h2>

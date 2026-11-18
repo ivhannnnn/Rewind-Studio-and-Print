@@ -566,7 +566,7 @@ if ($locked_out) {
 
             <div class="brand-text">
                 <div class="brand-eyebrow">Admin Portal</div>
-                <h1 class="brand-title">Rewind Studio</h1>
+                <h1 class="brand-title">Rewind Studio and Print</h1>
             </div>
         </div>
 

@@ -372,6 +372,10 @@ $initials = function (string $name): string {
                 <span class="badge" data-badge="new_users_count"<?= $new_users_count > 0 ? '' : ' hidden' ?>><?= $new_users_count ?></span>
             </a>
             <a href="admin_sales_report.php"><i class="fas fa-chart-pie"></i> Sales Report</a>
+            <a href="admin_pricing.php"><i class="fas fa-tags"></i> Pricing</a>
+            <a href="admin_services.php">
+                <i class="fas fa-box-open" aria-hidden="true"></i><span>Services</span>
+            </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset"></i> Customer Service
                 <span class="badge" data-badge="new_contact_count"<?= $new_contact_count > 0 ? '' : ' hidden' ?>><?= $new_contact_count ?></span>

@@ -540,5 +540,8 @@ setInterval(pollMessages, 4000);
 messagesEl.scrollTop = messagesEl.scrollHeight;
 </script>
 
+<script src="realtime-poll.js"></script>
+<script>startRealtimePollUser();</script>
+
 </body>
 </html>

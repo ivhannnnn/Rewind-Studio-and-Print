@@ -2,6 +2,7 @@
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
 require_once __DIR__ . '/downpayment_helpers.php';
+require_once __DIR__ . '/pricing_helpers.php';
 
 // Free up dates held by Approved bookings that were never paid within 7 days
 expire_overdue_downpayments($conn);
@@ -67,48 +68,17 @@ $user_id = $_SESSION['user']['id'];
 //   - Studio: many bookings per day, each in a DIFFERENT time slot (5 fixed slots).
 //   - Event:  only 1 booking per day (no slot system).
 
-$prices = [
-
-    // Wedding photo & video packages
-    "Silver Package"   => ['price' => 29999, 'category' => 'event'],
-    "Gold Package"     => ['price' => 32999, 'category' => 'event'],
-    "Platinum Package" => ['price' => 38999, 'category' => 'event'],
-
-    // Prenup / portrait packages
-    "Diamond Package"  => ['price' => 19999, 'category' => 'event'],
-    "Pearl Package"    => ['price' => 14499, 'category' => 'event'],
-    "Amethyst Package" => ['price' => 7999,  'category' => 'event'],
-
-    // Debut (on-the-day) packages
-    "Gen Z"     => ['price' => 27499, 'category' => 'event'],
-    "Gen Alpha" => ['price' => 30499, 'category' => 'event'],
-    "Gen Beta"  => ['price' => 36499, 'category' => 'event'],
-
-    // Pre-Birthday (pre-debut) studio & outdoor sessions
-    "Photo Studio Only — Package 1" => ['price' => 3500, 'category' => 'studio'],
-    "Photo Studio Only — Package 2" => ['price' => 4500, 'category' => 'studio'],
-    "Photo Studio Only — Package 3" => ['price' => 5500, 'category' => 'studio'],
-    "Outdoor (Pre-Debut)"           => ['price' => 7500, 'category' => 'studio'],
-
-    // Family shoot
-    "Family Shoot — Quick Session" => ['price' => 2200, 'category' => 'studio'],
-    "Family Shoot — Full Session"  => ['price' => 3500, 'category' => 'studio'],
-
-    // Other services
-    "Graduation"    => ['price' => 3500, 'category' => 'studio'],
-    "Studio Rental" => ['price' => 1000, 'category' => 'studio'],
-    "Maternity"     => ['price' => 4500, 'category' => 'studio'],
-    "Newborn"       => ['price' => 6500, 'category' => 'studio'],
-
-];
+// Current prices come from pricing_helpers.php (editable in admin_pricing.php).
+$prices = get_service_prices($conn);
 
 // The 5 fixed time slots studio bookings must choose from.
 $studio_slots = ['9:00-10:00 am', '10:30-11:30 am', '1:00-2:00 pm', '2:30-3:30 pm', '4:00-5:00 pm'];
 
 // EVERY studio service EXCEPT Studio Rental covers up to 5 pax; every
-// additional person is +₱100. This is the single source of truth for the fee.
-$FAMILY_SHOOT_FREE_PAX_LIMIT = 5;
-$FAMILY_SHOOT_EXTRA_PERSON_RATE = 100;
+// additional person costs the admin-set rate (admin_pricing.php). This is the
+// single source of truth for the fee.
+$FAMILY_SHOOT_FREE_PAX_LIMIT = PRICING_FREE_PAX_LIMIT;
+$FAMILY_SHOOT_EXTRA_PERSON_RATE = get_extra_person_rate($conn);
 
 // ================= PROCESS FORM =================
 
@@ -140,9 +110,17 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $phone        = trim($_POST['phone'] ?? '');
     $notes        = trim($_POST['notes'] ?? '');
 
-    $service_info = $prices[$service_name] ?? ['price' => 0, 'category' => 'event'];
+    $service_info = $prices[$service_name] ?? null;
+    if ($service_info === null) {
+        // Unknown, hidden or expired service — never book it (or at ₱0).
+        $_SESSION['booking_error'] = "❌ That service is no longer available. Please choose another one.";
+        header("Location: services.php");
+        exit();
+    }
     $category     = $service_info['category'];
     $is_studio    = ($category === 'studio');
+    $booking_form = $service_info['booking_form'];
+    $charges_pax  = $is_studio && $booking_form !== 'studio_rental';
 
     // ================= CATEGORY-SPECIFIC FIELDS =================
 
@@ -153,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $family_count_raw   = trim($_POST['family_count'] ?? '');
         $family_count       = ($family_count_raw !== '') ? (int) $family_count_raw : null;
 
-        if ($service_name !== 'Studio Rental' && ($family_count === null || $family_count < 1)) {
+        if ($charges_pax && ($family_count === null || $family_count < 1)) {
             $_SESSION['booking_error'] = "❌ Please enter the total number of people for the shoot.";
             header("Location: book.php?service=" . urlencode($service_name));
             exit();
@@ -219,8 +197,8 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         }
         $prenup_info = $prenup_parts ? implode(' — ', $prenup_parts) : null;
 
-        $needs_church_recept = !in_array($service_name, ['Diamond Package', 'Pearl Package', 'Amethyst Package'], true);
-        $is_debut = in_array($service_name, ['Gen Z', 'Gen Alpha', 'Gen Beta'], true);
+        $needs_church_recept = ($booking_form === 'wedding');
+        $is_debut = ($booking_form === 'debut');
         if ($is_debut) {
             // Debut bookings only collect date, time, location, phone and notes.
             $client_address = null; $coordination_name = null; $event_type = null;
@@ -279,7 +257,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     $extra_person_fee = 0;
 
-    if ($is_studio && $service_name !== 'Studio Rental' && $family_count !== null && $family_count > $FAMILY_SHOOT_FREE_PAX_LIMIT) {
+    if ($charges_pax && $family_count !== null && $family_count > $FAMILY_SHOOT_FREE_PAX_LIMIT) {
         $extra_pax = $family_count - $FAMILY_SHOOT_FREE_PAX_LIMIT;
         $extra_person_fee = $extra_pax * $FAMILY_SHOOT_EXTRA_PERSON_RATE;
         $package_price += $extra_person_fee;
@@ -401,7 +379,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
                 Note: an extra-person fee of ₱" . number_format($extra_person_fee, 2)
                     . " was added for " . ($family_count - $FAMILY_SHOOT_FREE_PAX_LIMIT)
-                    . " pax beyond the included 5, bringing your package total to ₱"
+                    . " pax beyond the included " . $FAMILY_SHOOT_FREE_PAX_LIMIT . ", bringing your package total to ₱"
                     . number_format($package_price, 2) . ".";
             }
 

@@ -126,11 +126,19 @@ $balance = $package_price - $down_payment;
             padding: 14px;
             text-align: center;
         }
+        .qr-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
         .qr-box img {
+            display: block;
             width: 100%;
             max-width: 180px;
+            aspect-ratio: 1 / 1;
+            object-fit: contain;
             border-radius: 8px;
-            margin-bottom: 10px;
+            margin: 0 auto 10px;
         }
         .qr-box .qr-bank-name {
             font-size: .9rem;
@@ -289,13 +297,13 @@ $balance = $package_price - $down_payment;
     </p>
     <div class="qr-methods">
         <div class="qr-box">
-            <img src="qr_maribank.jpg" alt="MariBank QR code">
+            <img src="qr_maribank_square.jpg" alt="MariBank QR code">
             <div class="qr-bank-name">MariBank</div>
             <div class="qr-account-name">Lovely Cres Polbos</div>
             <div class="qr-account-number">****0332</div>
         </div>
         <div class="qr-box">
-            <img src="qr_gotyme.jpg" alt="GoTyme Bank QR code">
+            <img src="qr_gotyme_square.jpg" alt="GoTyme Bank QR code">
             <div class="qr-bank-name">GoTyme Bank</div>
             <div class="qr-account-name">Lovely Cres Polbos</div>
             <div class="qr-account-number">••••••••1787</div>
@@ -357,11 +365,14 @@ function previewImage(input) {
     const text = document.getElementById('uploadText');
 
     if (input.files && input.files[0]) {
+        // Show the filename immediately so the box feels instantly
+        // responsive instead of looking frozen while the preview renders.
+        text.textContent = input.files[0].name;
+
         const reader = new FileReader();
         reader.onload = e => {
             img.src = e.target.result;
             wrap.style.display = 'block';
-            text.textContent = input.files[0].name;
         };
         reader.readAsDataURL(input.files[0]);
     }

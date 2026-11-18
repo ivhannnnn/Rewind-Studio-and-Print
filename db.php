@@ -21,5 +21,3 @@ if ($conn->connect_error) {
         die("We're experiencing a technical issue. Please try again shortly.");
     }
 }
-?>
-

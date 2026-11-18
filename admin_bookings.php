@@ -500,6 +500,12 @@ $initials = function (string $name): string {
             <a href="admin_sales_report.php">
                 <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span>
             </a>
+            <a href="admin_pricing.php">
+                <i class="fas fa-tags" aria-hidden="true"></i><span>Pricing</span>
+            </a>
+            <a href="admin_services.php">
+                <i class="fas fa-box-open" aria-hidden="true"></i><span>Services</span>
+            </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
                 <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>>

@@ -557,6 +557,12 @@ $to_label   = date('M j, Y', strtotime($period_end));
             <a href="admin_sales_report.php"  class="active">
                 <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Sales Report</span>
             </a>
+            <a href="admin_pricing.php">
+                <i class="fas fa-tags" aria-hidden="true"></i><span>Pricing</span>
+            </a>
+            <a href="admin_services.php">
+                <i class="fas fa-box-open" aria-hidden="true"></i><span>Services</span>
+            </a>
             <a href="admin_contact_messages.php">
                 <i class="fas fa-headset" aria-hidden="true"></i><span>Customer Service</span>
                 <span class="badge" data-badge="new_contact_count" aria-label="<?= $new_contact_count ?> new"<?= $new_contact_count > 0 ? '' : ' hidden' ?>>
@@ -629,17 +635,17 @@ $to_label   = date('M j, Y', strtotime($period_end));
 
             <div class="toolbar-divider"></div>
 
-            <form method="GET" class="range-form">
+            <form method="GET" class="range-form" id="rangeForm">
                 <div class="field">
                     <label for="from">From date</label>
-                    <input type="date" name="from" id="from" required value="<?= $is_range ? htmlspecialchars($period_start, ENT_QUOTES, 'UTF-8') : '' ?>">
+                    <input type="date" name="from" id="from" required value="<?= $is_range ? htmlspecialchars($period_start, ENT_QUOTES, 'UTF-8') : '' ?>" onchange="rsrAutoFilter()">
                 </div>
                 <div class="field">
                     <label for="to">To date</label>
-                    <input type="date" name="to" id="to" required value="<?= $is_range ? htmlspecialchars($period_end, ENT_QUOTES, 'UTF-8') : '' ?>">
+                    <input type="date" name="to" id="to" required value="<?= $is_range ? htmlspecialchars($period_end, ENT_QUOTES, 'UTF-8') : '' ?>" onchange="rsrAutoFilter()">
                 </div>
                 <button type="submit" class="btn btn-ghost">
-                    <i class="fas fa-filter" aria-hidden="true"></i> Print This Range
+                    <i class="fas fa-filter" aria-hidden="true"></i> Apply Range
                 </button>
             </form>
 
@@ -796,6 +802,20 @@ toggle?.addEventListener('click', () => {
     const open = sidebar.classList.toggle('open');
     toggle.setAttribute('aria-expanded', open);
 });
+
+/* ── Auto-apply the custom date range the moment both dates are picked —
+   no need to click "Apply Range". Submits once "from" and "to" are both
+   set and "from" <= "to"; otherwise waits for the other field. ────────── */
+function rsrAutoFilter() {
+    const form = document.getElementById('rangeForm');
+    const from = document.getElementById('from').value;
+    const to   = document.getElementById('to').value;
+    if (from && to && from <= to) {
+        form.submit();
+    }
+}
 </script>
+<script src="realtime-poll.js"></script>
+<script>startRealtimePollAdmin();</script>
 </body>
 </html>

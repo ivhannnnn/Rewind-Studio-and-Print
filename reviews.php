@@ -187,5 +187,8 @@ toggle?.addEventListener('click', () => {
 });
 </script>
 
+<script src="realtime-poll.js"></script>
+<script>startRealtimePollUser();</script>
+
 </body>
 </html>
