@@ -90,8 +90,8 @@ svc_admin_page_start('Pricing', 'Manage', 'pricing');
 <form method="post" action="admin_pricing.php" novalidate>
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
 
-    <section class="sv-card" style="border-color:#1a1a1a;">
-        <div class="sv-rate-row" style="grid-template-columns: 1fr 180px;">
+    <section class="sv-card sv-card--feature">
+        <div class="sv-rate-row" style="grid-template-columns: 1fr 190px;">
             <label for="extra_person_rate">
                 <h2><i class="fas fa-user-plus" aria-hidden="true"></i> Extra Person Fee (₱)</h2>
                 <div class="sv-sub">Per person beyond <?= (int) PRICING_FREE_PAX_LIMIT ?> pax, for studio sessions (not studio rentals) · Default <?= pricing_peso(PRICING_DEFAULT_EXTRA_PERSON_RATE) ?></div>
@@ -108,13 +108,13 @@ svc_admin_page_start('Pricing', 'Manage', 'pricing');
         if (!$items) continue;
     ?>
     <section class="sv-card">
-        <h2 style="margin-bottom:6px;">
+        <h2 style="margin-bottom:8px;">
             <?= svc_e($sec['title']) ?>
             <span class="sv-chip"><?= $sec['category'] === 'event' ? 'Events' : 'Studio' ?></span>
             <?php if (!$sec['is_active']): ?><span class="sv-chip off">Hidden section</span><?php endif; ?>
         </h2>
         <?php foreach ($items as $svc): $fid = 'price-' . $svc['id']; ?>
-        <div class="sv-rate-row" style="grid-template-columns: 1fr 180px; padding:10px 0; border-top:1px solid #f0f0f2;">
+        <div class="sv-rate-row sv-price-row" style="grid-template-columns: 1fr 190px;">
             <label for="<?= $fid ?>">
                 <span class="sv-name" style="font-weight:600;font-size:.9rem;"><?= svc_e($svc['display_name']) ?></span>
                 <?php if (!$svc['is_active']): ?><span class="sv-chip off">Hidden</span><?php endif; ?>

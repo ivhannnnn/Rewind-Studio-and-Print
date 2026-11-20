@@ -99,63 +99,142 @@ function svc_admin_page_start(string $title, string $eyebrow = 'Manage', string 
     <link rel="stylesheet" href="admin_dashboardv4.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
-        .sv-intro { color: #6b6b73; font-size: .88rem; margin: 0 0 20px; max-width: 760px; line-height: 1.5; }
-        .sv-card { background: #fff; border: 1px solid #e4e4e7; border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; }
-        .sv-card.dim { opacity: .65; }
-        .sv-card h2 { font-size: 1rem; margin: 0; }
-        .sv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-        .sv-sub { color: #8a8a93; font-size: .78rem; margin-top: 2px; }
-        .sv-chip { display: inline-block; font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; border: 1px solid #d4d4d8; color: #52525b; background: #fafafa; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
-        .sv-chip.warn { border-color: #f59e0b; color: #92400e; background: #fffbeb; }
-        .sv-chip.ok { border-color: #10b981; color: #065f46; background: #ecfdf5; }
-        .sv-chip.off { border-color: #a1a1aa; color: #3f3f46; background: #f4f4f5; }
-        .sv-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-        .sv-table th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #8a8a93; padding: 6px 8px; border-bottom: 1px solid #e4e4e7; }
-        .sv-table td { padding: 10px 8px; border-top: 1px solid #f0f0f2; vertical-align: middle; }
-        .sv-table tr.dim td { color: #a1a1aa; }
+        /* Services & Pricing admin — glass design, matched to theme.css tokens
+           (--glass-bg, --glass-blur, --glass-border, --radius-*, --accent). */
+        .sv-intro {
+            color: var(--text-secondary, #2b2b2b); font-size: .88rem; margin: 0 0 20px; max-width: 780px; line-height: 1.6;
+            padding: 14px 18px; border-radius: var(--radius-md, 16px);
+            background: var(--glass-bg, rgba(255,255,255,.55));
+            backdrop-filter: var(--glass-blur, blur(26px)); -webkit-backdrop-filter: var(--glass-blur, blur(26px));
+            border: 1px solid var(--glass-border, rgba(10,10,10,.12)); box-shadow: var(--shadow-sm);
+        }
+
+        /* Glass card */
+        .sv-card {
+            position: relative;
+            background: var(--glass-bg, rgba(255,255,255,.55));
+            backdrop-filter: var(--glass-blur, blur(26px)); -webkit-backdrop-filter: var(--glass-blur, blur(26px));
+            border: 1px solid var(--glass-border, rgba(10,10,10,.12));
+            border-radius: var(--radius-lg, 24px);
+            box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,.65);
+            padding: 20px 22px; margin-bottom: 18px;
+            transition: box-shadow .35s var(--ease-out), border-color .35s var(--ease-out);
+            animation: fadeInUp .5s var(--ease-out) both;
+        }
+        .sv-card:hover, .sv-card:focus-within { box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255,255,255,.65); border-color: var(--accent-glow, rgba(138,141,145,.45)); }
+        .sv-card.dim { opacity: .62; }
+        .sv-card.sv-card--feature { background: var(--glass-bg-strong, rgba(255,255,255,.75)); border-left: 3px solid var(--ink, #0a0a0a); }
+        .sv-card h2 { font-family: var(--font-display); font-size: 1rem; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+        .sv-card h2 > i { width: 30px; height: 30px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; background: rgba(255,255,255,.7); border: 1px solid var(--glass-border); }
+        .sv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--glass-border, rgba(10,10,10,.12)); }
+        .sv-sub { color: var(--text-tertiary, #55555a); font-size: .78rem; margin-top: 2px; }
+
+        /* Chips */
+        .sv-chip { display: inline-flex; align-items: center; font-size: .68rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; padding: 3px 10px; border-radius: var(--radius-pill, 999px); border: 1px solid var(--glass-border); color: #2b2b2b; background: rgba(255,255,255,.7); backdrop-filter: blur(6px); margin-left: 4px; vertical-align: middle; white-space: nowrap; }
+        .sv-chip.warn { border-color: rgba(180,83,9,.3);  color: var(--warning, #b45309); background: var(--warning-bg, #fef3e2); }
+        .sv-chip.ok   { border-color: rgba(15,157,92,.3); color: var(--success, #0f9d5c); background: var(--success-bg, #e6f7ee); }
+        .sv-chip.off  { border-color: rgba(10,10,10,.15); color: #55555a; background: rgba(240,240,242,.8); }
+
+        /* Table */
+        .sv-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .88rem; }
+        .sv-table th { text-align: left; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-tertiary, #55555a); padding: 8px 10px; border-bottom: 1px solid var(--glass-border); background: transparent; }
+        .sv-table td { padding: 12px 10px; border-top: 1px solid rgba(10,10,10,.06); vertical-align: middle; background: transparent; }
+        .sv-table tbody tr { transition: background .2s var(--ease-out); }
+        .sv-table tbody tr:hover td { background: rgba(255,255,255,.55); }
+        .sv-table tbody tr:hover td:first-child { border-radius: 12px 0 0 12px; }
+        .sv-table tbody tr:hover td:last-child  { border-radius: 0 12px 12px 0; }
+        .sv-table tr.dim td { color: #8a8a93; }
         .sv-table .sv-name { font-weight: 600; }
-        .sv-price s { color: #a1a1aa; font-weight: 400; margin-right: 4px; }
-        .sv-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+        .sv-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .sv-price s { color: #8a8a93; font-weight: 400; margin-right: 6px; }
+
+        /* Small glass icon buttons */
+        .sv-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
         .sv-actions form { margin: 0; }
-        .sv-icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid #d4d4d8; background: #fff; color: #18181b; cursor: pointer; font: inherit; font-size: .8rem; text-decoration: none; }
-        .sv-icon-btn:hover { border-color: #18181b; }
-        .sv-icon-btn.danger:hover { border-color: #b91c1c; color: #b91c1c; }
-        .sv-icon-btn[disabled] { opacity: .35; cursor: default; }
-        /* theme.css paints every submit button black; keep the small list buttons plain. */
+        .sv-icon-btn,
         button.sv-icon-btn[type="submit"] {
-            background: #fff !important; color: #18181b !important; border: 1px solid #d4d4d8 !important;
-            border-radius: 8px !important; font-weight: 400; box-shadow: none !important; transform: none !important;
+            display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+            min-width: 34px; height: 34px; padding: 0 10px;
+            border-radius: var(--radius-pill, 999px) !important;
+            border: 1px solid var(--glass-border) !important;
+            background: rgba(255,255,255,.6) !important; color: #0a0a0a !important;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            cursor: pointer; font: inherit; font-size: .8rem; font-weight: 600; text-decoration: none;
+            box-shadow: none !important; transform: none !important;
+            transition: background .2s var(--ease-out), border-color .2s var(--ease-out), color .2s var(--ease-out), box-shadow .2s var(--ease-out) !important;
         }
         button.sv-icon-btn[type="submit"]::before { display: none; }
-        button.sv-icon-btn[type="submit"]:hover:not([disabled]) { border-color: #18181b !important; }
-        button.sv-icon-btn.danger[type="submit"]:hover:not([disabled]) { border-color: #b91c1c !important; color: #b91c1c !important; }
+        .sv-icon-btn:hover:not([disabled]),
+        button.sv-icon-btn[type="submit"]:hover:not([disabled]) { background: #0a0a0a !important; color: #fff !important; border-color: #0a0a0a !important; box-shadow: var(--shadow-glow) !important; }
+        .sv-icon-btn.danger:hover:not([disabled]),
+        button.sv-icon-btn.danger[type="submit"]:hover:not([disabled]) { background: var(--danger, #e0374b) !important; border-color: var(--danger, #e0374b) !important; color: #fff !important; }
+        .sv-icon-btn[disabled] { opacity: .35; cursor: default; }
+
         .sv-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; }
-        .sv-tabs { display: flex; gap: 8px; margin: 26px 0 12px; align-items: center; }
-        .sv-tabs h2 { font-size: 1.05rem; margin: 0; }
-        .sv-empty { color: #8a8a93; font-size: .85rem; padding: 8px 0; }
-        .sv-form { display: grid; gap: 16px; max-width: 860px; }
+        .sv-toolbar .btn, .sv-form-actions .btn, .sv-form-actions .btn-danger { padding: 11px 22px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+        .sv-tabs { display: flex; gap: 8px; margin: 28px 0 14px; align-items: center; }
+        .sv-tabs h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px 8px 8px; border-radius: var(--radius-pill, 999px); background: var(--glass-bg-strong, rgba(255,255,255,.75)); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-border); box-shadow: var(--shadow-sm); }
+        .sv-tabs h2 i { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #0a0a0a; color: #fff; font-size: .85rem; }
+        .sv-empty { color: var(--text-tertiary, #55555a); font-size: .85rem; padding: 10px 0; }
+
+        /* Glass form */
+        .sv-form { display: grid; gap: 16px; max-width: 880px; }
         .sv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
         .sv-grid.three { grid-template-columns: 1fr 1fr 1fr; }
-        .sv-field label { display: block; font-weight: 600; font-size: .85rem; margin-bottom: 5px; }
-        .sv-field small { display: block; color: #8a8a93; font-size: .76rem; margin-top: 4px; line-height: 1.4; }
-        .sv-field input[type=text], .sv-field input[type=number], .sv-field input[type=date], .sv-field select, .sv-field textarea {
-            width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d4d4d8; border-radius: 10px; font: inherit; background: #fff;
+        .sv-field label { display: block; font-weight: 600; font-size: .84rem; margin-bottom: 6px; color: #0a0a0a; }
+        .sv-field small { display: block; color: var(--text-tertiary, #55555a); font-size: .76rem; margin-top: 5px; line-height: 1.45; }
+        .sv-field input[type=text], .sv-field input[type=number], .sv-field input[type=date],
+        .sv-field select, .sv-field textarea, .sv-money input {
+            width: 100%; box-sizing: border-box; padding: 11px 14px; font: inherit; color: #0a0a0a;
+            background: rgba(255,255,255,.5);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(10,10,10,.16); border-radius: 12px;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,.04), inset 0 1px 0 rgba(255,255,255,.6);
+            transition: border-color .25s var(--ease-out), box-shadow .25s var(--ease-out), background .25s var(--ease-out);
         }
-        .sv-field textarea { min-height: 90px; resize: vertical; }
-        .sv-field input:focus, .sv-field select:focus, .sv-field textarea:focus { outline: 2px solid #1a1a1a; outline-offset: 1px; }
-        .sv-check { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: .88rem; }
-        .sv-req { color: #b91c1c; }
-        .sv-form-actions { display: flex; gap: 10px; justify-content: flex-end; position: sticky; bottom: 0; background: linear-gradient(transparent, #f6f6f7 30%); padding: 16px 0 6px; }
-        .sv-rate-row { display: grid; grid-template-columns: 1fr 180px auto; gap: 14px; align-items: center; }
+        .sv-field input:hover, .sv-field select:hover, .sv-field textarea:hover, .sv-money input:hover { background: rgba(255,255,255,.68); border-color: rgba(10,10,10,.28); }
+        .sv-field input:focus, .sv-field select:focus, .sv-field textarea:focus, .sv-money input:focus {
+            outline: none; background: rgba(255,255,255,.88); border-color: var(--accent, #8a8d91);
+            box-shadow: 0 0 0 4px var(--accent-glow-soft, rgba(138,141,145,.18));
+        }
+        .sv-field input::placeholder, .sv-field textarea::placeholder { color: #8a8a93; }
+        .sv-field textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
+        .sv-check { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: .88rem; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.45); border: 1px solid var(--glass-border); cursor: pointer; width: fit-content; }
+        .sv-check input[type=checkbox] { width: 18px; height: 18px; accent-color: #0a0a0a; }
+        .sv-req { color: var(--danger, #e0374b); }
+
+        /* Floating glass save bar */
+        .sv-form-actions {
+            display: flex; gap: 10px; justify-content: flex-end; align-items: center;
+            position: sticky; bottom: 14px; z-index: 5;
+            padding: 12px 14px; margin-top: 4px; border-radius: var(--radius-pill, 999px);
+            background: var(--glass-bg-strong, rgba(255,255,255,.75));
+            backdrop-filter: var(--glass-blur, blur(26px)); -webkit-backdrop-filter: var(--glass-blur, blur(26px));
+            border: 1px solid var(--glass-border); box-shadow: var(--shadow-md);
+        }
+        .sv-form-actions .btn-danger { background: transparent !important; color: #0a0a0a !important; border: 1.5px solid rgba(10,10,10,.25) !important; }
+        .sv-form-actions .btn-danger:hover { border-color: var(--danger, #e0374b) !important; color: var(--danger, #e0374b) !important; }
+
+        /* Pricing rows */
+        .sv-rate-row { display: grid; grid-template-columns: 1fr 190px auto; gap: 14px; align-items: center; }
+        .sv-price-row { padding: 12px 12px; margin: 0 -12px; border-top: 1px solid rgba(10,10,10,.06); border-radius: 14px; transition: background .2s var(--ease-out); }
+        .sv-price-row:first-of-type { border-top: 0; }
+        .sv-price-row:hover, .sv-price-row:focus-within { background: rgba(255,255,255,.5); }
         .sv-money { position: relative; }
-        .sv-money span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #6b6b73; font-weight: 600; pointer-events: none; }
-        .sv-money input { text-align: right; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d4d4d8; border-radius: 10px; font: inherit; }
+        .sv-money::before { content: '₱'; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #55555a; font-weight: 700; pointer-events: none; z-index: 1; }
+        .sv-money input { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; padding-left: 30px; }
+        .sv-money span { display: none; }
+
         @media (max-width: 720px) {
             .sv-grid, .sv-grid.three, .sv-rate-row { grid-template-columns: 1fr; }
             .sv-table thead { display: none; }
-            .sv-table tr { display: block; border-top: 1px solid #f0f0f2; padding: 8px 0; }
+            .sv-table tr { display: block; border-top: 1px solid rgba(10,10,10,.06); padding: 8px 0; }
             .sv-table td { display: block; border: 0; padding: 3px 0; }
             .sv-actions { justify-content: flex-start; }
+            .sv-form-actions { border-radius: var(--radius-md, 16px); }
+        }
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .sv-card, .sv-intro, .sv-form-actions, .sv-tabs h2 { background: rgba(255,255,255,.92); }
         }
     </style>
 </head>
