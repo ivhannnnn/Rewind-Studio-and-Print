@@ -697,7 +697,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalTitle  = document.getElementById('modalTitle');
     const modalDate   = document.getElementById('modalDate');
     const modalStatus = document.getElementById('modalStatus');
-
     const calMonthEl  = document.getElementById('calMonth');
     const calGridEl   = document.getElementById('calGrid');
     const calPrevBtn  = document.getElementById('calPrev');
@@ -745,7 +744,6 @@ document.addEventListener('DOMContentLoaded', function () {
         modalDate.textContent   = formatted;
         modalStatus.textContent = status;
         modalStatus.style.background = statusColors[status] ?? '#000000';
-
         modal.classList.add('open');
         modalClose.focus();
     }
@@ -898,7 +896,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const bookingsPerDate   = <?php echo json_encode($studioBookingsPerDate, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
     const takenSlotsPerDate = <?php echo json_encode($studioTakenSlotsPerDate, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
     const studioSlots       = <?php echo json_encode($studio_slots, JSON_HEX_TAG | JSON_HEX_AMP); ?>;
-
     const monthEl   = document.getElementById('studioCalMonth');
     const prevBtn   = document.getElementById('studioCalPrev');
     const nextBtn   = document.getElementById('studioCalNext');

@@ -121,6 +121,5 @@ $booking_id = (int) ($_GET['booking_id'] ?? 0);
 
 
 
-
 </body>
 </html>
