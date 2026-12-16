@@ -44,7 +44,7 @@ $current = basename($_SERVER['PHP_SELF']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Booking Status — Rewind Studio</title>
-    <link rel="stylesheet" href="booking_status_v11.css">
+    <link rel="stylesheet" href="booking_status_v11.css?v=2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
         .btn-pay {
@@ -177,6 +177,59 @@ $current = basename($_SERVER['PHP_SELF']);
             margin-bottom: 10px;
         }
 
+        /* ── Payment deadline reminder ─────────────────────────────────── */
+        .deadline-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 18px;
+            border-radius: 10px;
+            background: #fff8e1;
+            border: 1px solid #000000;
+            text-align: left;
+        }
+        .deadline-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000000;
+            color: #ffffff;
+            font-size: .85rem;
+            flex-shrink: 0;
+        }
+        .deadline-body {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .deadline-main {
+            font-size: .88rem;
+            font-weight: 600;
+        }
+        .deadline-tag {
+            display: inline-block;
+            margin-left: 8px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            border-radius: 30px;
+            background: #000000;
+            color: #ffffff;
+            vertical-align: middle;
+        }
+        .deadline-sub {
+            font-size: .76rem;
+            opacity: .65;
+        }
+        @media (max-width: 480px) {
+            .deadline-card { flex-direction: column; align-items: flex-start; }
+        }
+
         .payment-paid-notice {
             text-align: center;
             padding: 11px;
@@ -204,19 +257,26 @@ $current = basename($_SERVER['PHP_SELF']);
         .alert-error   { background: #ffffff; border: 1px solid #000000; color: #000000; }
         .alert-success { background: #ffffff; border: 1px solid #000000; color: #000000; }
 
-        .btn-cancel {
-            display: block;
-            width: 100%;
+        .cancel-form {
             text-align: center;
-            background: transparent !important;
-            color: #000000 !important;
-            border: 1px solid #000000 !important;
-            font-weight: 700;
-            padding: 12px;
-            border-radius: 10px;
-            margin-top: 4px;
-            font-size: .9rem;
+            margin-top: 2px;
+        }
+        .btn-cancel {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: none !important;
+            border: none !important;
+            color: rgba(0,0,0,.55) !important;
+            font-weight: 600;
+            padding: 6px 4px;
+            font-size: .82rem;
             cursor: pointer;
+            transition: color .2s ease;
+        }
+        .btn-cancel:hover {
+            color: #000000 !important;
+            text-decoration: underline;
         }
 
         .cancelled-notice {
@@ -291,29 +351,31 @@ $current = basename($_SERVER['PHP_SELF']);
 
         <div class="booking-card">
 
-            <!-- Details -->
-            <div class="booking-info">
-                <p><strong>Booking ID:</strong> #<?= (int)$row['id']; ?></p>
-                <p><strong>Service:</strong> <?= htmlspecialchars($row['service_name']); ?></p>
-                <p><strong>Date:</strong> <?= $dateFormatted; ?></p>
-                <?php if (!empty($row['event_date'])): ?>
-                    <p><strong>Event Date:</strong> <?= htmlspecialchars(date('F j, Y', strtotime($row['event_date']))); ?></p>
-                <?php endif; ?>
-                <?php if (!empty($row['phone_number'])): ?>
-                    <p><strong>Contact Number:</strong> <?= htmlspecialchars($row['phone_number']); ?></p>
-                <?php endif; ?>
-            </div>
+            <div class="booking-card-header">
+                <!-- Details -->
+                <div class="booking-info">
+                    <p><strong>Booking ID:</strong> #<?= (int)$row['id']; ?></p>
+                    <p><strong>Service:</strong> <?= htmlspecialchars($row['service_name']); ?></p>
+                    <p><strong>Date:</strong> <?= $dateFormatted; ?></p>
+                    <?php if (!empty($row['event_date'])): ?>
+                        <p><strong>Event Date:</strong> <?= htmlspecialchars(date('F j, Y', strtotime($row['event_date']))); ?></p>
+                    <?php endif; ?>
+                    <?php if (!empty($row['phone_number'])): ?>
+                        <p><strong>Contact Number:</strong> <?= htmlspecialchars($row['phone_number']); ?></p>
+                    <?php endif; ?>
+                </div>
 
-            <!-- Badges -->
-            <div class="status-wrapper">
-                <span class="badge <?= $statusClass; ?>">
-                    <i class="fas fa-circle-dot" style="font-size:8px;vertical-align:1px;margin-right:5px;"></i>
-                    <?= htmlspecialchars($row['status']); ?>
-                </span>
-                <span class="badge <?= $paymentClass; ?>">
-                    <i class="fas fa-credit-card" style="font-size:8px;vertical-align:1px;margin-right:5px;"></i>
-                    <?= htmlspecialchars($row['payment_status']); ?>
-                </span>
+                <!-- Badges -->
+                <div class="status-wrapper">
+                    <span class="badge <?= $statusClass; ?>">
+                        <i class="fas fa-circle-dot" style="font-size:8px;vertical-align:1px;margin-right:5px;"></i>
+                        <?= htmlspecialchars($row['status']); ?>
+                    </span>
+                    <span class="badge <?= $paymentClass; ?>">
+                        <i class="fas fa-credit-card" style="font-size:8px;vertical-align:1px;margin-right:5px;"></i>
+                        <?= htmlspecialchars($row['payment_status']); ?>
+                    </span>
+                </div>
             </div>
 
             <!-- ── DOWN PAYMENT SECTION ────────────────────────────── -->
@@ -343,11 +405,15 @@ $current = basename($_SERVER['PHP_SELF']);
                     <p class="plan-choice-hint">Either option is non-refundable once paid — you can switch plans anytime before paying.</p>
                 </div>
                 <?php if (!empty($row['approved_at'])): ?>
-                    <div class="payment-pending-notice">
-                        <i class="fas fa-clock" style="margin-right:6px;"></i>
-                        Pay by <strong><?= htmlspecialchars(downpayment_deadline_label($row['approved_at']), ENT_QUOTES, 'UTF-8'); ?></strong>
-                        (<?= htmlspecialchars(downpayment_time_left_label($row['dp_seconds_left'] ?? null), ENT_QUOTES, 'UTF-8'); ?>)
-                        or this booking is cancelled automatically.
+                    <div class="deadline-card">
+                        <span class="deadline-icon"><i class="fas fa-clock" aria-hidden="true"></i></span>
+                        <div class="deadline-body">
+                            <span class="deadline-main">
+                                Pay by <strong><?= htmlspecialchars(downpayment_deadline_label($row['approved_at']), ENT_QUOTES, 'UTF-8'); ?></strong>
+                                <span class="deadline-tag"><?= htmlspecialchars(downpayment_time_left_label($row['dp_seconds_left'] ?? null), ENT_QUOTES, 'UTF-8'); ?></span>
+                            </span>
+                            <span class="deadline-sub">Unpaid bookings are cancelled automatically after this date.</span>
+                        </div>
                     </div>
                 <?php endif; ?>
 
@@ -430,7 +496,7 @@ $current = basename($_SERVER['PHP_SELF']);
 
             <?php elseif (in_array($row['status'], ['Pending', 'Approved'], true) && $payment !== 'paid'): ?>
 
-                <form action="cancel_booking.php" method="POST"
+                <form action="cancel_booking.php" method="POST" class="cancel-form"
                       onsubmit="return confirm('Cancel booking #<?= (int)$row['id']; ?>? This cannot be undone.');">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
                     <input type="hidden" name="booking_id" value="<?= (int)$row['id']; ?>">
@@ -443,38 +509,39 @@ $current = basename($_SERVER['PHP_SELF']);
             <?php endif; ?>
             <!-- ── END CANCEL BOOKING SECTION ─────────────────────── -->
 
-            <!-- Review -->
-            <div class="rating-box">
-                <?php if (!empty($row['rating'])): ?>
-                    <p><strong>Your Rating</strong></p>
-                    <div class="stars">
-                        <?php
-                            $rating = (int)$row['rating'];
-                            for ($i = 1; $i <= 5; $i++) {
-                                echo $i <= $rating ? '⭐' : '☆';
-                            }
-                        ?>
-                    </div>
-                    <?php if (!empty($row['feedback'])): ?>
-                        <p><strong>Feedback</strong></p>
-                        <p><?= htmlspecialchars($row['feedback']); ?></p>
-                    <?php endif; ?>
+            <!-- Review + Message Admin -->
+            <div class="review-row">
+                <div class="rating-box">
+                    <?php if (!empty($row['rating'])): ?>
+                        <p><strong>Your Rating</strong></p>
+                        <div class="stars">
+                            <?php
+                                $rating = (int)$row['rating'];
+                                for ($i = 1; $i <= 5; $i++) {
+                                    echo $i <= $rating ? '⭐' : '☆';
+                                }
+                            ?>
+                        </div>
+                        <?php if (!empty($row['feedback'])): ?>
+                            <p><strong>Feedback</strong></p>
+                            <p><?= htmlspecialchars($row['feedback']); ?></p>
+                        <?php endif; ?>
 
-                <?php else: ?>
-                    <p class="no-rating">No review submitted yet.</p>
-                    <?php if ($status === 'completed'): ?>
-                        <a href="rate.php?booking_id=<?= (int)$row['id']; ?>" class="btn-rate">
-                            <i class="fas fa-star"></i> Write a Review
-                        </a>
+                    <?php else: ?>
+                        <p class="no-rating">No review submitted yet.</p>
+                        <?php if ($status === 'completed'): ?>
+                            <a href="rate.php?booking_id=<?= (int)$row['id']; ?>" class="btn-rate">
+                                <i class="fas fa-star"></i> Write a Review
+                            </a>
+                        <?php endif; ?>
                     <?php endif; ?>
-                <?php endif; ?>
+                </div>
+
+                <form action="user_message.php" method="GET" class="msg-form">
+                    <input type="hidden" name="booking_id" value="<?= (int)$row['id']; ?>">
+                    <button type="submit" class="btn-message">Message Admin</button>
+                </form>
             </div>
-
-            <!-- Message admin -->
-            <form action="user_message.php" method="GET" class="msg-form">
-                <input type="hidden" name="booking_id" value="<?= (int)$row['id']; ?>">
-                <button type="submit" class="btn-message">Message Admin</button>
-            </form>
 
         </div>
 
