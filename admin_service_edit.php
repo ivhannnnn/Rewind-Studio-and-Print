@@ -370,7 +370,7 @@ svc_admin_page_start($title, 'Services', 'services');
                 <small>Blank = runs until you remove it. After this date the regular price comes back by itself.</small>
             </div>
         </div>
-        <p class="sv-sub" style="margin:12px 0 0;">The 30% down payment is calculated from the current price. Bookings already made keep their price.</p>
+        <p class="sv-sub" style="margin:12px 0 0;">The 30% down payment is calculated from the current price (clients can also choose to pay in full instead, once their booking is approved). Bookings already made keep their price.</p>
     </section>
 
     <section class="sv-card">

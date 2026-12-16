@@ -62,6 +62,110 @@ $current = basename($_SERVER['PHP_SELF']);
         }
         .btn-pay:hover { opacity: .85; }
 
+        /* ── Payment-plan picker (down payment vs. pay in full) ──────── */
+        /* One wrapper = one auto-placed grid cell, so it can't collide
+           with the explicit grid-row slots used elsewhere on this card
+           (rating-box: row 3, msg-form: row 4). */
+        .plan-choice {
+            grid-column: 1 / -1;
+        }
+        .plan-choice-label {
+            font-size: .76rem;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: rgba(0,0,0,.5);
+            margin-bottom: 8px;
+        }
+        .plan-choice-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        .plan-choice-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 18px;
+            text-align: left;
+            text-decoration: none;
+            background: #ffffff;
+            color: #000000;
+            border: 1px solid #000000;
+            border-radius: 10px;
+            transition: transform .2s ease, box-shadow .2s ease, background .2s ease, color .2s ease;
+        }
+        .plan-choice-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 22px rgba(0,0,0,.14);
+        }
+        .plan-choice-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000000;
+            color: #ffffff;
+            font-size: .82rem;
+        }
+        .plan-choice-title {
+            font-weight: 700;
+            font-size: .88rem;
+        }
+        .plan-choice-price {
+            font-weight: 800;
+            font-size: 1.2rem;
+        }
+        .plan-choice-desc {
+            font-size: .76rem;
+            line-height: 1.4;
+            opacity: .65;
+        }
+        .plan-choice-tag {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            border-radius: 30px;
+            background: #f2f2f2;
+            border: 1px solid #000000;
+        }
+        .plan-choice-card--highlight {
+            background: #000000;
+            color: #ffffff;
+        }
+        .plan-choice-card--highlight .plan-choice-icon {
+            background: #ffffff;
+            color: #000000;
+        }
+        .plan-choice-card--highlight .plan-choice-desc {
+            opacity: .72;
+        }
+        .plan-choice-card--highlight .plan-choice-tag {
+            background: rgba(255,255,255,.15);
+            border-color: rgba(255,255,255,.4);
+            color: #ffffff;
+        }
+        .plan-choice-hint {
+            text-align: center;
+            font-size: .78rem;
+            opacity: .6;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 480px) {
+            .plan-choice-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .payment-pending-notice {
             text-align: center;
             padding: 11px;
@@ -215,10 +319,29 @@ $current = basename($_SERVER['PHP_SELF']);
             <!-- ── DOWN PAYMENT SECTION ────────────────────────────── -->
             <?php if ($status === 'approved' && $payment === 'unpaid'): ?>
 
-                <a href="payment.php?booking_id=<?= (int)$row['id']; ?>" class="btn-pay">
-                    <i class="fas fa-credit-card" style="margin-right:6px;"></i>
-                    Pay Down Payment (30%)
-                </a>
+                <?php
+                    $pkg_price_for_plan = (float) ($row['package_price'] ?? 0);
+                    $down_amt_preview   = $pkg_price_for_plan * 0.30;
+                ?>
+                <div class="plan-choice">
+                    <p class="plan-choice-label">Choose how to pay</p>
+                    <div class="plan-choice-grid">
+                        <a href="payment.php?booking_id=<?= (int)$row['id']; ?>&plan=down_payment" class="plan-choice-card">
+                            <span class="plan-choice-icon"><i class="fas fa-wallet" aria-hidden="true"></i></span>
+                            <span class="plan-choice-title">30% Down Payment</span>
+                            <span class="plan-choice-price">₱<?= number_format($down_amt_preview, 2) ?></span>
+                            <span class="plan-choice-desc">Secures your date now. Pay the remaining balance later, before your event.</span>
+                        </a>
+                        <a href="payment.php?booking_id=<?= (int)$row['id']; ?>&plan=full" class="plan-choice-card plan-choice-card--highlight">
+                            <span class="plan-choice-tag">No balance later</span>
+                            <span class="plan-choice-icon"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
+                            <span class="plan-choice-title">Pay in Full</span>
+                            <span class="plan-choice-price">₱<?= number_format($pkg_price_for_plan, 2) ?></span>
+                            <span class="plan-choice-desc">Settle everything upfront — nothing more to pay before your event.</span>
+                        </a>
+                    </div>
+                    <p class="plan-choice-hint">Either option is non-refundable once paid — you can switch plans anytime before paying.</p>
+                </div>
                 <?php if (!empty($row['approved_at'])): ?>
                     <div class="payment-pending-notice">
                         <i class="fas fa-clock" style="margin-right:6px;"></i>
@@ -239,7 +362,9 @@ $current = basename($_SERVER['PHP_SELF']);
 
                 <div class="payment-paid-notice">
                     <i class="fas fa-circle-check" style="margin-right:6px;"></i>
-                    Down payment verified! Your booking is confirmed.
+                    <?= (($row['payment_plan'] ?? 'down_payment') === 'full')
+                        ? 'Payment received in full! Your booking is fully confirmed — no balance due.'
+                        : 'Down payment verified! Your booking is confirmed.' ?>
                 </div>
 
             <?php endif; ?>

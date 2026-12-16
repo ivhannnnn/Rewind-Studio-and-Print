@@ -83,7 +83,8 @@ svc_admin_page_start('Pricing', 'Manage', 'pricing');
 <p class="sv-intro">
     Change a price and click <strong>Save Prices</strong>. The Services page, the booking form and new bookings
     use the new amounts right away. Bookings that already exist keep the price they were booked at. The 30% down
-    payment is calculated automatically. To add a service, change what’s included or run a promo, go to
+    payment is calculated automatically; once a booking is approved, the client can choose to pay that or the full amount instead. To add a
+    service, change what’s included or run a promo, go to
     <a href="admin_services.php">Services</a>.
 </p>
 

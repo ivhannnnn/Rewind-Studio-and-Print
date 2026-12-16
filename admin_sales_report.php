@@ -192,12 +192,17 @@ $booking_type_label = function (array $row): string {
     return $category !== '' ? ucfirst($category) : '—';
 };
 
-/* ── Type cell text: same label, plus a note for cancelled bookings whose
-   non-refundable down payment is still counted as a sale. ──────────────── */
+/* ── Type cell text: same label, plus a note for full-upfront payments and
+   for cancelled bookings whose non-refundable payment is still counted as
+   a sale. ────────────────────────────────────────────────────────────── */
 $type_cell = function (array $row) use ($booking_type_label): string {
-    $label = $booking_type_label($row);
+    $label   = $booking_type_label($row);
+    $is_full = (($row['payment_plan'] ?? 'down_payment') === 'full');
+    if ($is_full) {
+        $label .= ' (Full Payment)';
+    }
     if (strtolower(trim($row['status'] ?? '')) === 'cancelled') {
-        $label .= ' (Cancelled – down payment kept)';
+        $label .= $is_full ? ' (Cancelled – payment kept)' : ' (Cancelled – down payment kept)';
     }
     return $label;
 };

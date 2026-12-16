@@ -263,6 +263,9 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $package_price += $extra_person_fee;
     }
 
+    // Payment plan (down payment vs. pay in full) is chosen later, at
+    // payment time — see payment.php / booking_status.php. Every booking
+    // starts out on the standard 30% down payment.
     $down_payment = $package_price * 0.30;
 
     // ================= LOCK THIS DATE + CATEGORY =================
@@ -356,6 +359,8 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         ");
 
         // NEW: two extra "s" at the end for prenup_date and prenup_location (24 params total)
+        // payment_plan is left at its DB default ('down_payment') — the client
+        // picks a plan later, at payment time (see payment.php).
         $stmt->bind_param(
             "issddssssssssissssssssss",
             $user_id, $service_name, $category, $package_price, $down_payment,
@@ -371,8 +376,9 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
             $success_msg = "🎉 Booking request submitted successfully!
 
             Please wait for the administrator to approve your booking.
-            Once approved, you can pay your required down payment.
-            Please remember that the down payment is non-refundable.";
+            Once approved, you can pay your required down payment — or choose
+            to pay in full instead when you're ready to pay.
+            Please remember that this payment is non-refundable.";
 
             if ($extra_person_fee > 0) {
                 $success_msg .= "

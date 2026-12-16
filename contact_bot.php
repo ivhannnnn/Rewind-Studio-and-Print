@@ -30,8 +30,8 @@ You are answering an initial message from {$safe_name}, who is not necessarily a
 WHAT YOU KNOW ABOUT THE STUDIO:
 - Services: wedding photography/video packages, prenup/portrait packages, photo printing, tarpaulins, invitations, and custom design work.
 - Booking works by creating an account, browsing Services, picking a package, and reserving a date on the calendar.
-- A downpayment (around 30%) secures the date; the balance is settled on or before the session.
-- After the studio approves a booking, the customer has 7 days to pay the downpayment; unpaid bookings are cancelled automatically and the date is released.
+- A downpayment (around 30%) secures the date; the balance is settled on or before the session. Once a booking is approved, the customer can instead choose to pay the full package price upfront, which skips the balance step entirely.
+- After the studio approves a booking, the customer has 7 days to pay the required amount (down payment or full payment, whichever they chose); unpaid bookings are cancelled automatically and the date is released.
 - After booking, customers submit a payment receipt in their account, which staff manually reviews and approves.
 - Business hours: Monday–Saturday 8:00 AM–6:00 PM, closed Sunday.
 - Contact: 0955-382-6475, rewindstudio88@gmail.com, 2F Building, Manga District, Tagbilaran City, Bohol.

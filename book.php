@@ -309,7 +309,7 @@ $studio_slots_json     = json_encode($studio_slots);
                 </div>
                 <div class="step">
                     <div class="step-num">3</div>
-                    Pay the required 30% down payment (non-refundable)
+                    Pay your required payment (non-refundable)
                 </div>
                 <div class="step">
                     <div class="step-num">4</div>
@@ -357,7 +357,7 @@ $studio_slots_json     = json_encode($studio_slots);
                     <strong class="highlight" id="downPaymentValue">₱<?php echo number_format($downPayment, 2); ?></strong>
                 </div>
                 <small class="field-hint" style="display:block;margin-top:6px;">
-                    <i class="fas fa-circle-info" aria-hidden="true"></i> The down payment is non-refundable and must be paid within <?php echo (int) DOWNPAYMENT_DEADLINE_DAYS; ?> days after the studio approves your booking, otherwise it is cancelled automatically.
+                    <i class="fas fa-circle-info" aria-hidden="true"></i> This is a preview only — once your booking is approved, you can choose to pay this 30% down payment or pay the full package price instead. Payment is non-refundable and must be made within <?php echo (int) DOWNPAYMENT_DEADLINE_DAYS; ?> days of approval, otherwise the booking is cancelled automatically.
                 </small>
             </div>
 
@@ -505,19 +505,19 @@ $studio_slots_json     = json_encode($studio_slots);
             <?php endif; /* !$isDebut */ ?>
             <?php endif; ?>
 
-            <!-- ═══ Non-refundable down payment notice + acknowledgment ═══ -->
+            <!-- ═══ Non-refundable payment notice + acknowledgment ═══ -->
             <div class="submit-block">
             <div class="refund-notice" role="note">
                 <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
                 <div>
-                    <strong>Down payment is non-refundable.</strong>
-                    Once you pay the 30% down payment for an approved booking, it cannot be refunded.
+                    <strong>Payment is non-refundable.</strong>
+                    Once you pay for an approved booking — whether the 30% down payment or the full amount — it cannot be refunded.
                 </div>
             </div>
 
             <label class="refund-agree" for="agreeNonRefundable">
                 <input type="checkbox" name="agree_nonrefundable" value="1" id="agreeNonRefundable" required>
-                <span>I understand that the down payment is non-refundable.<span class="req" aria-hidden="true"> *</span></span>
+                <span>I understand that my payment is non-refundable.<span class="req" aria-hidden="true"> *</span></span>
             </label>
 
             <button type="submit" class="glass-btn">
@@ -792,7 +792,8 @@ $studio_slots_json     = json_encode($studio_slots);
     // ── Studio services: live extra-person fee (admin-set rate per pax beyond the limit) ────
     // This is a preview only — process_booking.php recalculates the real
     // fee server-side from the submitted family_count, so this can't be
-    // tampered with to lower the actual down payment.
+    // tampered with to lower the actual down payment. The actual payment
+    // plan (down payment vs. pay in full) is chosen later, at payment time.
     (function () {
         const familyCountInput = document.getElementById('family_count');
         if (!familyCountInput) return; // not a studio booking

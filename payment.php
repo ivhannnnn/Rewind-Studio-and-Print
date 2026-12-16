@@ -25,7 +25,7 @@ expire_overdue_downpayments($conn);
 $dpSecondsSql = downpayment_seconds_left_sql();
 // Fetch the booking — must belong to this user and be Approved + Unpaid
 $stmt = $conn->prepare("
-    SELECT id, service_name, package_price, down_payment, payment_status, status, approved_at, {$dpSecondsSql}
+    SELECT id, service_name, package_price, down_payment, payment_plan, payment_status, status, approved_at, {$dpSecondsSql}
     FROM   bookings
     WHERE  id = ? AND user_id = ?
 ");
@@ -51,9 +51,29 @@ if ($booking['status'] !== 'Approved' || strtolower($booking['payment_status']) 
     exit();
 }
 
-$service      = htmlspecialchars($booking['service_name'], ENT_QUOTES, 'UTF-8');
+$service       = htmlspecialchars($booking['service_name'], ENT_QUOTES, 'UTF-8');
 $package_price = (float) $booking['package_price'];
-$down_payment  = (float) $booking['down_payment'];
+$current_plan  = ($booking['payment_plan'] ?? 'down_payment') === 'full' ? 'full' : 'down_payment';
+
+// ── Payment plan is chosen here, at payment time ────────────────────────
+// A ?plan=down_payment / ?plan=full link from booking_status.php lets the
+// client pick (or change their mind) before they've paid anything yet.
+// Nothing has been charged, so it's safe to persist the choice on a GET.
+$requested_plan = $_GET['plan'] ?? null;
+if (($requested_plan === 'full' || $requested_plan === 'down_payment') && $requested_plan !== $current_plan) {
+    $new_down_payment = ($requested_plan === 'full') ? $package_price : $package_price * 0.30;
+    $update = $conn->prepare("
+        UPDATE bookings
+        SET payment_plan = ?, down_payment = ?
+        WHERE id = ? AND user_id = ? AND status = 'Approved' AND payment_status = 'Unpaid'
+    ");
+    $update->bind_param("sdii", $requested_plan, $new_down_payment, $booking_id, $_SESSION['user']['id']);
+    $update->execute();
+    $current_plan = $requested_plan;
+}
+
+$is_full_payment = ($current_plan === 'full');
+$down_payment     = ($is_full_payment) ? $package_price : $package_price * 0.30;
 
 // Fallback: compute 30 % if down_payment was never saved
 if ($down_payment <= 0 && $package_price > 0) {
@@ -68,7 +88,7 @@ $balance = $package_price - $down_payment;
     <link rel="stylesheet" href="theme.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pay Down Payment — Rewind Studio</title>
+    <title><?= $is_full_payment ? 'Pay in Full' : 'Pay Down Payment' ?> — Rewind Studio</title>
     <link rel="stylesheet" href="paymentv1.css">
     <link rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -252,7 +272,7 @@ $balance = $package_price - $down_payment;
         <i class="fas fa-arrow-left" style="margin-right:6px;"></i>Back to Booking Status
     </a>
 
-    <h2><i class="fas fa-credit-card" style="color: #000000;margin-right:8px;"></i>Down Payment</h2>
+    <h2><i class="fas fa-credit-card" style="color: #000000;margin-right:8px;"></i><?= $is_full_payment ? 'Full Payment' : 'Down Payment' ?></h2>
     <p class="sub">Booking #<?= $booking_id ?> — <?= $service ?></p>
 
     <!-- Payment deadline -->
@@ -270,7 +290,7 @@ $balance = $package_price - $down_payment;
     <div class="refund-notice" role="note">
         <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
         <div>
-            <strong>Please note:</strong> the down payment is <strong>non-refundable</strong>.
+            <strong>Please note:</strong> your payment is <strong>non-refundable</strong>.
             Make sure your date and package are final before paying.
         </div>
     </div>
@@ -281,6 +301,12 @@ $balance = $package_price - $down_payment;
             <td>Package Price</td>
             <td>₱<?= number_format($package_price, 2) ?></td>
         </tr>
+        <?php if ($is_full_payment): ?>
+        <tr class="divider highlight">
+            <td>Full Payment Required</td>
+            <td>₱<?= number_format($down_payment, 2) ?></td>
+        </tr>
+        <?php else: ?>
         <tr class="divider highlight">
             <td>Down Payment Required (30%)</td>
             <td>₱<?= number_format($down_payment, 2) ?></td>
@@ -289,7 +315,18 @@ $balance = $package_price - $down_payment;
             <td>Remaining Balance (pay before your event date)</td>
             <td>₱<?= number_format($balance, 2) ?></td>
         </tr>
+        <?php endif; ?>
     </table>
+
+    <p style="text-align:center;font-size:.85rem;margin:-6px 0 18px;">
+        <?php if ($is_full_payment): ?>
+            Prefer the 30% down payment instead?
+            <a href="payment.php?booking_id=<?= $booking_id ?>&plan=down_payment">Switch to down payment</a>
+        <?php else: ?>
+            Prefer to settle everything now?
+            <a href="payment.php?booking_id=<?= $booking_id ?>&plan=full">Switch to pay in full</a>
+        <?php endif; ?>
+    </p>
 
     <!-- Bank transfer QR codes -->
     <p class="pay-methods-label">
@@ -348,11 +385,11 @@ $balance = $package_price - $down_payment;
         <!-- Non-refundable acknowledgment -->
         <label class="refund-agree" for="agreeNonRefundable">
             <input type="checkbox" id="agreeNonRefundable" name="agree_nonrefundable" value="1" required>
-            <span>I understand that my ₱<?= number_format($down_payment, 2) ?> down payment is non-refundable.</span>
+            <span>I understand that my ₱<?= number_format($down_payment, 2) ?> <?= $is_full_payment ? 'full payment' : 'down payment' ?> is non-refundable.</span>
         </label>
 
         <button type="submit" class="btn-submit">
-            <i class="fas fa-paper-plane" style="margin-right:6px;"></i>Submit Down Payment
+            <i class="fas fa-paper-plane" style="margin-right:6px;"></i><?= $is_full_payment ? 'Submit Full Payment' : 'Submit Down Payment' ?>
         </button>
     </form>
 
@@ -380,7 +417,7 @@ function previewImage(input) {
 
 function validateForm() {
     if (!document.getElementById('agreeNonRefundable').checked) {
-        alert('Please acknowledge that the down payment is non-refundable.');
+        alert('Please acknowledge that your payment is non-refundable.');
         return false;
     }
     const ref = document.getElementById('refInput').value.trim();

@@ -640,14 +640,15 @@ $initials = function (string $name): string {
                 <!-- ── Right: full detail for the selected booking ─────── -->
                 <section class="bk-detail" id="bkDetail">
                     <?php foreach ($bookings as $row):
-                        $id      = (int) $row['id'];
-                        $status  = strtolower($row['status']);
-                        $pstatus = strtolower($row['payment_status'] ?? '');
+                        $id        = (int) $row['id'];
+                        $status    = strtolower($row['status']);
+                        $pstatus   = strtolower($row['payment_status'] ?? '');
+                        $is_full_pay = (($row['payment_plan'] ?? 'down_payment') === 'full');
 
                         // Confirmation text for the Cancel button — warns the admin
-                        // when a verified down payment is involved (non-refundable).
+                        // when a verified payment is involved (non-refundable).
                         $cancel_msg = ($pstatus === 'paid')
-                            ? 'Cancel booking #' . $id . '? The down payment is NON-REFUNDABLE and will stay recorded in the Sales Report.'
+                            ? 'Cancel booking #' . $id . '? The ' . ($is_full_pay ? 'full payment' : 'down payment') . ' is NON-REFUNDABLE and will stay recorded in the Sales Report.'
                             : 'Cancel booking #' . $id . '?';
                     ?>
                         <div class="bk-detail-panel<?= ($id === $initial_id) ? ' active' : '' ?>" id="bk-detail-<?= $id ?>">
@@ -773,7 +774,7 @@ $initials = function (string $name): string {
                                     </div>
                                     <div class="price-divider"></div>
                                     <div class="price-item">
-                                        <span class="price-label">Down payment</span>
+                                        <span class="price-label"><?= $is_full_pay ? 'Full payment' : 'Down payment' ?></span>
                                         <strong class="price-value price-value--gold">
                                             ₱<?= number_format($row['down_payment'], 2) ?>
                                         </strong>
@@ -920,7 +921,7 @@ $initials = function (string $name): string {
                                         <?php if ($pstatus === 'paid'): ?>
                                             <span class="waiting-payment">
                                                 <i class="fas fa-circle-info" aria-hidden="true"></i>
-                                                Down payment kept (non-refundable)
+                                                <?= $is_full_pay ? 'Full payment kept (non-refundable)' : 'Down payment kept (non-refundable)' ?>
                                             </span>
                                         <?php endif; ?>
 

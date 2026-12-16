@@ -457,6 +457,7 @@ function render_service_card(array $svc, bool $loggedIn): void {
                     <span>Required Down Payment (30%)</span>
                     <strong>₱<?= number_format($downpayment, 2) ?></strong>
                 </div>
+                <p class="field-hint" style="margin:4px 0 0;opacity:.75;font-size:.8rem;">Once approved, you can also choose to pay in full instead.</p>
             </div>
         </div>
 

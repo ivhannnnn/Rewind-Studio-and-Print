@@ -493,6 +493,7 @@ $initials = function (string $name): string {
                         $pclass   = str_replace(' ', '-', $pstatus);
                         $downpay  = (float) $row['down_payment'];
                         $package  = (float) $row['package_price'];
+                        $is_full_pay = (($row['payment_plan'] ?? 'down_payment') === 'full');
                     ?>
                         <div class="pm-detail-panel<?= ($rid === $initial_id) ? ' active' : '' ?>" id="pm-detail-<?= $rid ?>">
                             <button type="button" class="pm-back-btn" onclick="pmBackToList()">
@@ -525,7 +526,7 @@ $initials = function (string $name): string {
                                         <span>₱<?= number_format($package, 2) ?></span>
                                     </div>
                                     <div class="info-item">
-                                        <label>Down Payment (30%)</label>
+                                        <label><?= $is_full_pay ? 'Full Payment' : 'Down Payment (30%)' ?></label>
                                         <span style="font-weight:700;">₱<?= number_format($downpay, 2) ?></span>
                                     </div>
                                     <?php if (!empty($row['reference_number'])): ?>
@@ -580,7 +581,14 @@ $initials = function (string $name): string {
                                     $balStatus = strtolower(trim($row['balance_status'] ?? 'unpaid'));
                                     $balClass  = str_replace(' ', '-', $balStatus);
                                     $balDue    = booking_balance_due($row);
-                                    if ($pstatus === 'paid' && $balDue > 0):
+                                ?>
+                                <?php if ($pstatus === 'paid' && $is_full_pay): ?>
+                                    <hr style="border:0;border-top:1px solid var(--pm-border);margin:18px 0;">
+                                    <span class="status-note ok">
+                                        <i class="fas fa-circle-check"></i> Paid in full at booking — no balance due.
+                                    </span>
+                                <?php endif; ?>
+                                <?php if ($pstatus === 'paid' && $balDue > 0):
                                 ?>
                                 <hr style="border:0;border-top:1px solid var(--pm-border);margin:18px 0;">
                                 <h4 style="margin:0 0 10px;">Remaining Balance</h4>
