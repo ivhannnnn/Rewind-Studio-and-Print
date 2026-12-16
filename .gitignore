@@ -1,6 +1,16 @@
-# Sensitive — never commit these
+
+# Sensitive files
 db.php
 config.php
+google_config.php
+.env
+.env.*
+!.env.example
+
+# Backups
+*.local-backup
+
+# Uploads
 uploads/receipts/*
 
 # OS / editor junk
@@ -11,30 +21,3 @@ Thumbs.db
 
 # Logs
 *.log
-google_config.php
-db.php
-db.php.local-backup
-
-# Local secrets and backups
-db.php
-config.php
-config.php.local-backup
-db.php.local-backup
-.env
-.env.*
-!.env.example
-
-# Track database connection logic needed by deployment
-!db.php
-
-# Local secrets and backups
-config.php
-config.php.local-backup
-db.php
-db.php.local-backup
-.env
-.env.*
-!.env.example
-
-# Track database connection logic needed by deployment
-!db.php
