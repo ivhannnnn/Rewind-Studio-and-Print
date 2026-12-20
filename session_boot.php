@@ -24,20 +24,18 @@
  * session_status() guard means it only ever configures + starts the
  * session once per request.
  *
- * Also sends two baseline security headers on every page that requires
- * this file. Previously these were hand-copied into about a third of the
- * pages that render HTML or JSON (admin_bookings.php, save_message.php,
- * etc.) and simply missing from the rest (dashboard.php, index.php,
- * booking_status.php, admin_dashboard.php, login pages, ...). Both
- * headers are safe defaults with no behavioral downside for this site:
- *   X-Frame-Options: DENY        — stops the site being framed for clickjacking
- *   X-Content-Type-Options: nosniff — stops the browser guessing content-types
+ * Also sends the baseline security headers (via security_headers.php) on
+ * every page that requires this file: X-Frame-Options DENY, CSP
+ * frame-ancestors 'none', X-Content-Type-Options nosniff, Referrer-Policy,
+ * Permissions-Policy, and HSTS when served over HTTPS. .htaccess sets the
+ * same headers site-wide; this is the fallback if the host ignores it.
  * A specific page can still add page-specific headers (Content-Type,
  * Cache-Control, etc.) after requiring this file as normal.
  */
 
-header("X-Frame-Options: DENY");
-header("X-Content-Type-Options: nosniff");
+// Baseline security headers (X-Frame-Options, nosniff, Referrer-Policy,
+// Permissions-Policy, HSTS on HTTPS, CSP frame-ancestors). See that file.
+require_once __DIR__ . '/security_headers.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     require_once __DIR__ . '/config.php';

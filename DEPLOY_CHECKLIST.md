@@ -1,5 +1,51 @@
 # Deploy Checklist — Rewind Studio and Print
 
+## Security scan fixes (VibeCrack, December 2026)
+
+**Fixed in code:**
+
+- **Browser protection headers.** Two layers send the same headers on every
+  response: `.htaccess` (mod_headers, also covering CSS/images/error pages)
+  and `security_headers.php` (from PHP, pulled in by `session_boot.php`,
+  `admin_dashboard.php`, `success.php` and `404.php`) in case the host ignores
+  `.htaccess` headers. They are: `X-Frame-Options: DENY`,
+  `Content-Security-Policy: frame-ancestors 'none'`,
+  `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`
+  that turns off camera/mic/location/payment/USB, and
+  `Strict-Transport-Security: max-age=31536000` (HTTPS only). The CSP is
+  only `frame-ancestors` on purpose: the pages use inline scripts/styles and
+  CDN assets (cdnjs, Google Fonts), and a stricter CSP would break them.
+  HSTS has no `includeSubDomains`/`preload`. **Keep your SSL certificate
+  renewed:** with HSTS on, browsers won't let visitors click past an expired
+  certificate for up to a year.
+- **Custom 404 + robots.txt.** `.htaccess` has `ErrorDocument 404 /404.php`
+  (branded page, real 404 status, no DB), and there is now a real
+  `robots.txt` that lets crawlers see public pages but not admin, account,
+  booking/payment or helper URLs. `robots.txt` is not access control; those
+  pages still check the login session.
+- `.htaccess` also blocks direct access to dotfiles and `*.sql`, `*.md`,
+  `*.local-backup`, `*.log`, `*.ini` files.
+
+**Hosting limitation, not a code bug: the "requires JavaScript" check page.**
+InfinityFree's free plan puts an anti-bot check in front of every site. The
+first visit gets a small page that loads `/aes.js`, sets a `__test` cookie
+with JavaScript, then reloads. Clients without JavaScript (curl, many
+scanners, some crawlers) only ever see that page and its
+`<noscript>This site requires Javascript...` text. It is not in this repo
+and can't be turned off on InfinityFree's free hosting. To remove it you
+have to move the site: InfinityFree's paid hosting (iFastNet), another
+PHP host, or a VPS. Putting a CDN such as Cloudflare in front does not
+remove it on its own, because the check still runs on the origin.
+
+That same check page is also what the scanner saw for its other two
+findings: the `Expires: Thu, 01 Jan 1970 00:00:01 GMT` evidence comes from
+the check page, and the `/robots.txt` → `errors.infinityfree.net` redirect
+happened because there was no robots.txt and no custom 404. After deploying, open the site in a
+real browser and check the headers in DevTools (Network tab, click the
+document, Response Headers). A scanner that can't run JavaScript may still
+report the headers as missing, because it never gets past the check page.
+
 ## What was fixed in this latest pass
 
 - **Added a contact number to the booking form.** `book.php` now collects

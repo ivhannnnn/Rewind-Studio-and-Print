@@ -1,0 +1,30 @@
+# robots.txt — Rewind Studio and Prints
+# Public pages (home, services, reviews, contact) may be crawled.
+# Admin, account, booking/payment and helper endpoints are kept out of
+# search results. This is not access control: those pages still check the
+# login session themselves.
+
+User-agent: *
+Disallow: /admin_
+Disallow: /uploads/
+Disallow: /migrations/
+Disallow: /certs/
+Disallow: /pay/
+Disallow: /PHPMailer/
+Disallow: /phpqrcode/
+Disallow: /dashboard.php
+Disallow: /profile.php
+Disallow: /book.php
+Disallow: /booking_status.php
+Disallow: /payment.php
+Disallow: /pay_balance.php
+Disallow: /print_bookings.php
+Disallow: /user_message.php
+Disallow: /user_messages.php
+Disallow: /rate.php
+Disallow: /success.php
+Disallow: /reset_password.php
+Disallow: /forgot_password.php
+Disallow: /*_helpers.php
+Disallow: /*.sql
+Allow: /

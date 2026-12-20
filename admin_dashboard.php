@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/security_headers.php';
 session_start();
 include("db.php");
 
