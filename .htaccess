@@ -1,0 +1,40 @@
+# .htaccess — Rewind Studio and Prints (InfinityFree / Apache)
+# Keep the header values in sync with security_headers.php, which sends the
+# same headers from PHP in case this file's headers are ignored by the host.
+
+# ── Custom error page ─────────────────────────────────────────────────────
+# Missing URLs show our branded page instead of errors.infinityfree.net.
+ErrorDocument 404 /404.php
+
+# ── Browser protection headers ────────────────────────────────────────────
+# "always" also covers error responses and static files. PHP pages set the
+# same headers in the normal table; those copies are removed first so each
+# header is sent once.
+<IfModule mod_headers.c>
+    Header unset X-Frame-Options
+    Header unset X-Content-Type-Options
+    Header unset Referrer-Policy
+    Header unset Permissions-Policy
+    Header unset Content-Security-Policy
+    Header unset X-XSS-Protection
+
+    Header always set X-Frame-Options "DENY"
+    Header always set Content-Security-Policy "frame-ancestors 'none'"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    # HTTPS only; no includeSubDomains/preload (see security_headers.php).
+    # Not unset above: if the host hides HTTPS from Apache, PHP's copy stays.
+    Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on' || req('X-Forwarded-Proto') == 'https'"
+</IfModule>
+
+# ── Keep private files out of reach ───────────────────────────────────────
+<FilesMatch "(^\.|\.(sql|md|local-backup|log|ini)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
