@@ -107,13 +107,13 @@ if (!$eventsQuery) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Our Services – Rewind Studio and Prints</title>
     <link rel="icon" type="image/jpeg" href="logo.jpg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="services_v11.css?v=12">
+    <link rel="stylesheet" href="services_v11.css?v=<?= @filemtime(__DIR__ . '/services_v11.css') ?>">
  
     <style>
     /* ── Modal overlay ───────────────────────────────────────────────────── */
@@ -1065,7 +1065,7 @@ sidebarToggle?.addEventListener('click', () => {
 })();
 </script>
 
-<script src="realtime-poll.js"></script>
+<script src="realtime-poll.js?v=<?= @filemtime(__DIR__ . '/realtime-poll.js') ?>"></script>
 <script>startRealtimePollUser();</script>
 
 </body>

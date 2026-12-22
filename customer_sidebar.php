@@ -53,7 +53,7 @@ if (isset($conn)) {
     }
 }
 ?>
-<script src="nav-hover.js"></script>
+<script src="nav-hover.js?v=<?= @filemtime(__DIR__ . '/nav-hover.js') ?>"></script>
 <aside class="sidebar" id="sidebar" aria-label="Account navigation">
 
     <div class="brand">

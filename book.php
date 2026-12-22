@@ -134,11 +134,11 @@ $studio_slots_json     = json_encode($studio_slots);
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Book a Session — Rewind Studio</title>
-    <link rel="stylesheet" href="bookingv2.css?v=5">
+    <link rel="stylesheet" href="bookingv2.css?v=<?= @filemtime(__DIR__ . '/bookingv2.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
         /* ── Non-refundable down payment notice ── */
@@ -847,7 +847,7 @@ toggle?.addEventListener('click', () => {
 </main><!-- /.main -->
 </div><!-- /.admin-layout -->
 
-<script src="realtime-poll.js"></script>
+<script src="realtime-poll.js?v=<?= @filemtime(__DIR__ . '/realtime-poll.js') ?>"></script>
 <script>startRealtimePollUser();</script>
 
 </body>

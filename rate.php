@@ -93,11 +93,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_review'])) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rate Your Experience — Rewind Studio</title>
-    <link rel="stylesheet" href="ratev3.css">
+    <link rel="stylesheet" href="ratev3.css?v=<?= @filemtime(__DIR__ . '/ratev3.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body>
@@ -303,7 +303,7 @@ toggle?.addEventListener('click', () => {
 });
 </script>
 
-<script src="realtime-poll.js"></script>
+<script src="realtime-poll.js?v=<?= @filemtime(__DIR__ . '/realtime-poll.js') ?>"></script>
 <script>startRealtimePollUser();</script>
 
 </body>

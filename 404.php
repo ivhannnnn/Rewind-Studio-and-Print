@@ -26,7 +26,7 @@ $b = htmlspecialchars($base, ENT_QUOTES, 'UTF-8');
     <meta name="robots" content="noindex">
     <title>Page not found — Rewind Studio and Prints</title>
     <link rel="icon" type="image/jpeg" href="<?= $b ?>logo.jpg">
-    <link rel="stylesheet" href="<?= $b ?>theme.css">
+    <link rel="stylesheet" href="<?= $b ?>theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <style>
         body {
             min-height: 100vh;

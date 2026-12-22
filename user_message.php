@@ -62,11 +62,11 @@ $threadForJs = array_map(function ($m) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Chat — Booking #<?= (int)$booking['id'] ?> — Rewind Studio</title>
-<link rel="stylesheet" href="booking_status_v11.css">
+<link rel="stylesheet" href="booking_status_v11.css?v=<?= @filemtime(__DIR__ . '/booking_status_v11.css') ?>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <style>
     .chat-shell {
@@ -540,7 +540,7 @@ setInterval(pollMessages, 4000);
 messagesEl.scrollTop = messagesEl.scrollHeight;
 </script>
 
-<script src="realtime-poll.js"></script>
+<script src="realtime-poll.js?v=<?= @filemtime(__DIR__ . '/realtime-poll.js') ?>"></script>
 <script>startRealtimePollUser();</script>
 
 </body>
