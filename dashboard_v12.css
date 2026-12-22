@@ -718,3 +718,24 @@ header {
     .footer-section,
     .footer-section.center { width: 100%; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   HOME PAGE + DASHBOARD — clearer cards than the rest of the site.
+   To adjust: 0.15 is how white the cards are (0 = clear, 1 = solid white).
+═══════════════════════════════════════════════════════════════════════════ */
+.home-page {
+    --glass-bg:   rgba(255, 255, 255, 0.15);
+    --glass-blur: blur(12px);
+}
+.home-page .footer,
+.home-page .cta-content {
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+}
+/* The logo picture has a white background; this filter (in the page) clears it */
+.home-page .hero-image img { filter: url(#clear-white); }
+/* Four cards: an even 2 x 2 instead of three and one left over */
+@media (min-width: 769px) {
+    .home-page .features-grid { grid-template-columns: repeat(2, 1fr); }
+}
