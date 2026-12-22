@@ -109,7 +109,7 @@ if ($file['size'] > 5 * 1024 * 1024) {
 }
 
 $ext      = $allowedExtensions[$mime];
-$filename = 'receipt_' . $booking_id . '_' . time() . '.' . strtolower($ext);
+$filename = 'receipt_' . $booking_id . '_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . strtolower($ext);
 $dest     = $upload_dir . $filename;
 
 if (!@move_uploaded_file($file['tmp_name'], $dest)) {

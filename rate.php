@@ -11,7 +11,7 @@ if (!isset($_SESSION['user'])) {
 $user_id    = (int) $_SESSION['user']['id'];
 $booking_id = isset($_GET['booking_id']) ? (int) $_GET['booking_id'] : 0;
 
-/* ── Validate booking belongs to this user ────────────────────────────── */
+/* ── Validate booking is completed and belongs to this user ────────────────────────────── */
 if ($booking_id <= 0) {
     header("Location: booking_status.php");
     exit();
@@ -19,7 +19,7 @@ if ($booking_id <= 0) {
 
 $ownership = $conn->prepare("
     SELECT id FROM bookings
-    WHERE id = ? AND user_id = ?
+    WHERE id = ? AND user_id = ? AND status = 'Completed'
     LIMIT 1
 ");
 $ownership->bind_param("ii", $booking_id, $user_id);
