@@ -1,18 +1,15 @@
 <?php
-// Copy to config.php in the web root and fill in the values on the server.
-// Never commit the real file. Shared hosting usually has no environment
-// variables, so replace the second argument of env_or() instead.
+// Copy to config.php in the web root. The passwords go in .env, not here:
+// copy .env.example to .env and fill it in on the server.
 if (defined('RSP_CONFIG_LOADED')) {
     return;
 }
 define('RSP_CONFIG_LOADED', true);
 
-if (!function_exists('env_or')) {
-    function env_or(string $key, string $default): string {
-        $val = getenv($key);
-        return ($val === false || $val === '') ? $default : $val;
-    }
-}
+// If the host allows files outside the web root, keep .env there and change
+// this path. Inside the web root, only .htaccess stops visitors reading it.
+require_once __DIR__ . '/env.php';
+load_env(__DIR__ . '/.env');
 
 // Use 'production' on staging too, so errors are never shown to visitors.
 define('APP_ENV', env_or('APP_ENV', 'production'));

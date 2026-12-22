@@ -14,7 +14,7 @@ git ls-files -z \
   | tar --null -T - -cf - | tar -xf - -C "$tmp/site"
 cp -R deploy migrations "$tmp/"
 
-for private in config.php db.php google_config.php uploads/receipts; do
+for private in .env config.php db.php google_config.php uploads/receipts; do
   if [ -e "$tmp/site/$private" ]; then
     echo "build: $private must not be in the package" >&2
     exit 1
