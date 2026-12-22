@@ -30,6 +30,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/auth_redirect.php';
 include("db.php");
+require_once __DIR__ . '/login_limits.php';
 
 // ── Standard username/password login ──────────────────────────────────────────
 if (!empty($_POST['username']) && !empty($_POST['password'])) {
@@ -41,9 +42,16 @@ if (!empty($_POST['username']) && !empty($_POST['password'])) {
     $stmt->execute();
     $result = $stmt->get_result();
 
-    if ($result->num_rows > 0) {
-        $row = $result->fetch_assoc();
-        if (password_verify($password, $row['password'] ?? '')) {
+    $row    = $result->fetch_assoc();
+
+    // Count by account, so switching between email and username gains nothing.
+    $limits = login_limits('customer', $row ? '#' . $row['id'] : $username);
+
+    if (login_blocked($conn, $limits)) {
+        $_SESSION['login_error'] = LOGIN_LIMIT_MESSAGE;
+    } else {
+        if ($row && password_verify($password, $row['password'] ?? '')) {
+            login_attempts_clear($conn, $limits);
             session_regenerate_id(true); // prevent session fixation
             $_SESSION['user'] = [
                 'id'        => $row['id'],
@@ -55,11 +63,10 @@ if (!empty($_POST['username']) && !empty($_POST['password'])) {
             // take them back to it; otherwise the normal dashboard.
             header("Location: " . pop_post_login_redirect('dashboard.php'));
             exit();
-        } else {
-            $_SESSION['login_error'] = "Invalid password!";
         }
-    } else {
-        $_SESSION['login_error'] = "User not found!";
+        login_attempt_add($conn, $limits);
+        // The same message either way, so it doesn't reveal who has an account.
+        $_SESSION['login_error'] = "Incorrect email, username or password.";
     }
     header("Location: login.php");
     exit();

@@ -22,6 +22,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/auth_redirect.php';
+require_once __DIR__ . '/guest_cookie.php';
 
 // ── CSRF check ──────────────────────────────────────────────────────────
 if (
@@ -64,10 +65,9 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) {
 //   - a REAL account (has a password, or is linked to Google/Facebook)
 //     must not be quietly taken over — send them to log in instead.
 //   - a PREVIOUS GUEST account (created by this same guest flow, so it
-//     has no password and no social login) is safe to resume — this is
-//     what makes "continue as guest" work a second time with the same
-//     email, instead of getting rejected because the row it created
-//     last time still exists.
+//     has no password and no social login) is resumed only in the
+//     browser that created it. An email address is not a secret, so
+//     anyone else has to prove it is theirs with the emailed link.
 require_once __DIR__ . '/db.php';
 $stmt = $conn->prepare(
     "SELECT id, full_name, password, google_id, facebook_id
@@ -85,6 +85,14 @@ if ($existing) {
 
     if ($isRealAccount) {
         $_SESSION['login_error'] = "An account already exists with that email. Please log in instead.";
+        header("Location: login.php");
+        exit();
+    }
+
+    $signedInAsThem = (int) ($_SESSION['user']['id'] ?? 0) === (int) $existing['id'];
+    if (!$signedInAsThem && !guest_cookie_matches((int) $existing['id'], $email)) {
+        $_SESSION['login_error'] = "You have used this email here before. To open that account, "
+            . "choose Forgot Password and we'll email you a link to set a password.";
         header("Location: login.php");
         exit();
     }
@@ -116,6 +124,7 @@ if ($existing) {
 }
 
 session_regenerate_id(true);
+guest_cookie_set(guest_cookie_value($new_user_id, $email));
 
 $_SESSION['user'] = [
     'id'        => $new_user_id,

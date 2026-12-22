@@ -58,6 +58,8 @@ echo "site"
 port=${TEST_PORT:-8099}
 google="http://127.0.0.1:$((port + 1))"
 export APP_URL="http://127.0.0.1:$port" GOOGLE_CLIENT_ID=test-id GOOGLE_CLIENT_SECRET=test-secret
+export RSP_COOKIE_SECRET=test-cookie-secret-0123456789abcdef
+export SMTP_HOST=127.0.0.1 SMTP_PORT=1   # nothing listens there, so no email leaves the tests
 sed -i -e "s#https://accounts.google.com/o/oauth2/v2/auth#$google/auth#" \
   -e "s#https://oauth2.googleapis.com/token#$google/token#" \
   -e "s#https://www.googleapis.com/oauth2/v3/userinfo#$google/userinfo#" "$app/google_auth.php"

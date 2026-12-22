@@ -13,6 +13,7 @@ if (!empty($_SESSION['admin']['id'])) {
 }
 
 include 'db.php';   // provides $conn (mysqli)
+require_once __DIR__ . '/login_limits.php';
 
 // ── CSRF token generation ──────────────────────────────────────────────────
 if (empty($_SESSION['csrf_token'])) {
@@ -72,6 +73,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
         } elseif (strlen($username) > 60 || strlen($password) > 128) {
             $error = 'Invalid input length.';
 
+        // The session count above only drives the display; this one still
+        // holds when the visitor clears their cookies.
+        } elseif (login_blocked($conn, $limits = login_limits('admin', $username))) {
+            $error = LOGIN_LIMIT_MESSAGE;
+
         } else {
             // Prepared statement — no SQL injection possible
             $stmt = $conn->prepare(
@@ -92,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
                 // ✅ Success — regenerate session ID to prevent fixation
                 session_regenerate_id(true);
                 unset($_SESSION[$throttle_key]);
+                login_attempts_clear($conn, $limits);
 
                 $_SESSION['admin'] = [
                     'id'        => (int) $admin['id'],
@@ -107,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
                 exit();
 
             } else {
+                login_attempt_add($conn, $limits);
                 // Increment throttle counter
                 $throttle['count']++;
                 if ($throttle['count'] === 1) {

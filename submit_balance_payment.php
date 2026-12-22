@@ -111,7 +111,7 @@ if ($file['size'] > 5 * 1024 * 1024) {
     balance_fail('File too large. Maximum size is 5 MB.', $booking_id);
 }
 
-$filename = 'balance_' . $booking_id . '_' . time() . '.' . $allowedExtensions[$mime];
+$filename = 'balance_' . $booking_id . '_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . $allowedExtensions[$mime];
 $dest     = $upload_dir . $filename;
 if (!@move_uploaded_file($file['tmp_name'], $dest)) {
     error_log("submit_balance_payment.php: move_uploaded_file failed for $dest");

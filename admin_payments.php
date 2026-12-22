@@ -543,7 +543,7 @@ $initials = function (string $name): string {
 
                                 <?php if (!empty($row['receipt_image'])): ?>
                                     <img class="receipt-thumb"
-                                         src="<?= htmlspecialchars($row['receipt_image'], ENT_QUOTES, 'UTF-8') ?>"
+                                         src="receipt.php?booking_id=<?= $rid ?>&amp;type=payment"
                                          alt="GCash Receipt"
                                          onclick="openLightbox(this.src)">
                                 <?php else: ?>
@@ -614,7 +614,7 @@ $initials = function (string $name): string {
 
                                 <?php if (!empty($row['balance_receipt_image'])): ?>
                                     <img class="receipt-thumb"
-                                         src="<?= htmlspecialchars($row['balance_receipt_image'], ENT_QUOTES, 'UTF-8') ?>"
+                                         src="receipt.php?booking_id=<?= $rid ?>&amp;type=balance"
                                          alt="Balance Receipt"
                                          onclick="openLightbox(this.src)">
                                 <?php endif; ?>

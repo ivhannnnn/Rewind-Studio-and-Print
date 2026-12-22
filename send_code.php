@@ -12,6 +12,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
 require 'db.php';
+require_once __DIR__ . '/login_limits.php';
 
 // Only handle POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -60,6 +61,16 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     exit();
 }
 
+// At most 5 emails to one address from one visitor, whatever their cookies say
+$limits = login_limits('reset', $email);
+if (login_blocked($conn, $limits)) {
+    $_SESSION['fp_message']      = LOGIN_LIMIT_MESSAGE;
+    $_SESSION['fp_message_type'] = 'error';
+    header('Location: forgot_password.php');
+    exit();
+}
+login_attempt_add($conn, $limits);
+
 $stmt = $conn->prepare("SELECT id FROM users WHERE email = ?");
 $stmt->bind_param("s", $email);
 $stmt->execute();
@@ -73,8 +84,9 @@ if ($row) {
     $del->bind_param("i", $user_id);
     $del->execute();
 
-    // New token
-    $token   = bin2hex(random_bytes(32));
+    // New token: 32 characters, the size of forgot_password.token and what
+    // reset_password.php accepts
+    $token   = bin2hex(random_bytes(16));
     $expires = date("Y-m-d H:i:s", time() + 15 * 60);
 
     $ins = $conn->prepare("INSERT INTO forgot_password (user_id, token, expires_at) VALUES (?, ?, ?)");

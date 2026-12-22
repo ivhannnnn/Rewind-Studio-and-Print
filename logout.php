@@ -8,6 +8,9 @@
  */
 require_once __DIR__ . '/session_boot.php';
 
+require_once __DIR__ . '/guest_cookie.php';
+guest_cookie_set('');   // the next person on this computer must not get back in
+
 $_SESSION = [];
 
 if (ini_get('session.use_cookies')) {

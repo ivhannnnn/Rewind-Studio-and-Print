@@ -47,6 +47,9 @@
  * logged so it gets noticed and fixed rather than silently trusting a
  * known value.
  */
+if (!defined('RSP_COOKIE_SECRET') && function_exists('env_or') && strlen(env_or('RSP_COOKIE_SECRET', '')) >= 32) {
+    define('RSP_COOKIE_SECRET', env_or('RSP_COOKIE_SECRET', ''));   // from .env
+}
 if (!defined('RSP_COOKIE_SECRET')) {
     if (!defined('RSP_COOKIE_SECRET_MISSING')) {
         define('RSP_COOKIE_SECRET_MISSING', true);
