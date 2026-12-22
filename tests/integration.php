@@ -213,8 +213,8 @@ test('only a completed booking can be reviewed', function () use ($conn, $book) 
     same('booking_status.php?reviewed=1', $b("rate.php?booking_id=$done", $review, "rate.php?booking_id=$done")[2], 'completed booking');
     same([[(string) $done]], array_map(fn($r) => [(string) $r[0]], $conn->query('SELECT booking_id FROM reviews')->fetch_all()), 'reviews saved');
 });
-test('library example pages are gone', function () {
-    same([404, 404], [get('PHPMailer/get_oauth_token.php')[0], get('phpqrcode/index.php')[0]]);
+test('library example pages are gone', function () use ($app) {
+    same([false, false], [is_file("$app/PHPMailer/get_oauth_token.php"), is_dir("$app/phpqrcode")]);
 });
 
 // ── Loopholes closed in December 2026 ──────────────────────────────────────
