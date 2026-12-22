@@ -42,6 +42,7 @@ if (isset($conn) && !empty($_COOKIE['rsp_contact_ids'])) {
     }
 }
 ?>
+<script src="nav-hover.js"></script>
 <aside class="sidebar" id="sidebar" aria-label="Site navigation">
 
     <div class="brand">
