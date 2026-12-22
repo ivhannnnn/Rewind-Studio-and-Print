@@ -58,7 +58,7 @@ if ($login_error || $signup_error) {
             --gold-light: #c8cacd;
             --gold-dim: rgba(138,141,145,0.28);
             --gold-bdr: rgba(138,141,145,0.45);
-            --glass-bg:   rgba(255,255,255,0.35);
+            --glass-bg:   rgba(255,255,255,0.5);
             --glass-bg2:  rgba(255,255,255,0.45);
             --glass-bdr:  rgba(255,255,255,0.13);
             --white:      #ffffff;
@@ -112,8 +112,9 @@ if ($login_error || $signup_error) {
         }
 
         @keyframes screenIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to   { opacity: 1; transform: translateY(0); }
+            /* no opacity here: fading a wrapper turns off the blur of the card in it */
+            from { transform: translateY(10px); }
+            to   { transform: translateY(0); }
         }
 
         /* ══════════════════════════════════════════════════════════════════
@@ -243,7 +244,6 @@ if ($login_error || $signup_error) {
         .card {
             position: relative;
             width: 100%;
-            min-height: 640px;
             transform-style: preserve-3d;
             transition: transform 0.75s cubic-bezier(0.45, 0.05, 0.15, 1.0);
         }
@@ -253,10 +253,8 @@ if ($login_error || $signup_error) {
         /* ── Front & Back shared ─────────────────────────────────────────── */
         .front,
         .back {
-            position: absolute;
-            top: 0; left: 0;
+            position: relative;   /* the side you see sets the height of the card */
             width: 100%;
-            min-height: 100%;
             padding: 42px 38px 36px;
             border-radius: var(--radius-lg);
             background: var(--glass-bg);
@@ -274,6 +272,14 @@ if ($login_error || $signup_error) {
         .front:hover, .back:hover { box-shadow: var(--shadow-glow); }
 
         .back { transform: rotateY(180deg); }
+
+        /* the side turned away takes no room */
+        .card:not(.flip) .back,
+        .card.flip .front {
+            position: absolute;
+            top: 0; left: 0;
+            height: 100%;
+        }
 
         /* ── Brand header ────────────────────────────────────────────────── */
         .card-brand {
@@ -565,7 +571,7 @@ if ($login_error || $signup_error) {
         }
 
         .link-btn {
-            background: #ffffff;
+            background: none;
             border: none;
             color: #000000;
             cursor: pointer;
@@ -627,7 +633,6 @@ if ($login_error || $signup_error) {
             .front, .back { padding: 32px 22px 28px; }
             .brand-title  { font-size: 1.45rem; }
             body          { align-items: flex-start; padding-top: 36px; }
-            .card         { min-height: 600px; }
             .choice-panel, .guest-panel { padding: 32px 22px 28px; }
         }
     </style>

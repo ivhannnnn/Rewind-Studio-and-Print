@@ -248,7 +248,7 @@ a:hover { text-decoration-color: var(--accent); color: var(--accent-dark); }
 /* Sign-in style pages (forgot / reset password, admin login): the same card
    as login.php. */
 .login-card, .fp-card, .box {
-  background: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.5);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid #000000;
