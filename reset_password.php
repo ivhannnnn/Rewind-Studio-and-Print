@@ -69,7 +69,7 @@ if (!isset($_GET['token']) || !preg_match('/^[a-f0-9]{32}$/', $_GET['token'])) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reset Password — Rewind Studio</title>

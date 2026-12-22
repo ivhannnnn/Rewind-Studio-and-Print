@@ -40,11 +40,11 @@ $conversations = $stmt->get_result();
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Messages — Rewind Studio</title>
-    <link rel="stylesheet" href="booking_status_v11.css">
+    <link rel="stylesheet" href="booking_status_v11.css?v=<?= @filemtime(__DIR__ . '/booking_status_v11.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
         .msg-shell { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
@@ -204,7 +204,7 @@ toggle?.addEventListener('click', () => {
 });
 </script>
 
-<script src="realtime-poll.js"></script>
+<script src="realtime-poll.js?v=<?= @filemtime(__DIR__ . '/realtime-poll.js') ?>"></script>
 <script>startRealtimePollUser();</script>
 
 </body>

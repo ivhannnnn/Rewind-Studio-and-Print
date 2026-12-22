@@ -42,14 +42,14 @@ $galleries = rewind_galleries();
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rewind Studio and Print</title>
     <link rel="icon" type="image/jpeg" href="logo.jpg">
-    <link rel="stylesheet" href="dashboard_v12.css?v=13">
+    <link rel="stylesheet" href="dashboard_v12.css?v=<?= @filemtime(__DIR__ . '/dashboard_v12.css') ?>">
     <?php rewind_gallery_styles(); ?>
-    <link rel="stylesheet" href="index-extra.css">
+    <link rel="stylesheet" href="index-extra.css?v=<?= @filemtime(__DIR__ . '/index-extra.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body class="photo-page home-page">

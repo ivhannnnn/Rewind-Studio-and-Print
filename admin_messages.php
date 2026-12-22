@@ -46,11 +46,11 @@ $conversations = $conn->query("
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= @filemtime(__DIR__ . '/theme.css') ?>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Messages — Rewind Admin</title>
-    <link rel="stylesheet" href="admin_dashboardv4.css">
+    <link rel="stylesheet" href="admin_dashboardv4.css?v=<?= @filemtime(__DIR__ . '/admin_dashboardv4.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
         .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
@@ -139,7 +139,7 @@ $conversations = $conn->query("
 <div class="admin-layout">
 
     <!-- ═══ SIDEBAR ══════════════════════════════════════════════════════ -->
-    <script src="nav-hover.js"></script>
+    <script src="nav-hover.js?v=<?= @filemtime(__DIR__ . '/nav-hover.js') ?>"></script>
     <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
         <div class="brand">
             <img src="385319258_714193217393851_8500146797645932462_n (1).jpg" alt="Rewind Studio logo">
@@ -250,7 +250,7 @@ toggle?.addEventListener('click', () => {
 });
 </script>
 
-<script src="realtime-poll.js"></script>
+<script src="realtime-poll.js?v=<?= @filemtime(__DIR__ . '/realtime-poll.js') ?>"></script>
 <script>startRealtimePollAdmin();</script>
 
 </body>
