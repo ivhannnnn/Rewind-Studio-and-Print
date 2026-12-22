@@ -11,6 +11,7 @@ Needs FTP_SERVER, FTP_USERNAME and FTP_PASSWORD. Run from the project folder.
 import ftplib
 import os
 import re
+import ssl
 import subprocess
 import sys
 
@@ -21,11 +22,28 @@ TRIES = 4
 PICTURE_END = {"png": b"IEND\xaeB`\x82", "jpg": b"\xff\xd9", "jpeg": b"\xff\xd9"}
 
 
+class Connection(ssl.SSLSocket):
+    """Some servers hang up after a file without ending the encryption first.
+
+    That is no problem here: every file that was sent is checked again.
+    """
+
+    def unwrap(self):
+        try:
+            self.settimeout(10)
+            return super().unwrap()
+        except OSError:
+            return self
+
+
 def connect():
-    ftp = ftplib.FTP(timeout=120)
+    context = ssl.create_default_context()
+    context.sslsocket_class = Connection
+    ftp = ftplib.FTP_TLS(timeout=120, context=context)
     host, _, port = os.environ["FTP_SERVER"].partition(":")
     ftp.connect(host, int(port or 21))
-    ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
+    ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])  # switches to encryption first
+    ftp.prot_p()  # encrypt the files too
     ftp.voidcmd("TYPE I")
     return ftp
 
