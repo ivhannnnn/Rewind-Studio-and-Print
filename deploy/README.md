@@ -21,7 +21,11 @@ is switched on.
 1. Create the (sub)domain with SSL, and a **separate database** for each.
    The plan must include SSH access.
 2. In the web root, create `config.php` and `db.php` from
-   `deploy/config.example.php` and `deploy/db.example.php`, with real values.
+   `deploy/config.example.php` and `deploy/db.example.php`, and `.env` from
+   `.env.example` with the real passwords. Also upload `env.php`, which
+   `config.php` needs before the first deployment. Then open `https://your-site/.env`:
+   it must show an error. If it shows the file, delete `.env` from the server
+   straight away and change the passwords.
    `google_config.php` is needed as well if Google login is used.
    Deployments never touch these files.
 3. Production only: import the live database, and copy `uploads/` and `gallery/`

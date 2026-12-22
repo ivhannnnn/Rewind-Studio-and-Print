@@ -33,6 +33,7 @@ jobs:
             **/db.php
             **/config.php
             **/google_config.php
+            **/.env*
             **/uploads/receipts/**
             **/node_modules/**
             **/*.md

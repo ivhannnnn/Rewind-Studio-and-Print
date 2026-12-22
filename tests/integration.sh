@@ -21,6 +21,7 @@ deploy/build.sh "$work/package.tgz"
 tar -xzf "$work/package.tgz" -C "$work/package"
 cp deploy/config.example.php "$app/config.php"
 cp deploy/db.example.php "$app/db.php"
+cp env.php "$app/env.php"
 check "database starts empty" 0 "$(sql 'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')"
 
 echo "migrations"

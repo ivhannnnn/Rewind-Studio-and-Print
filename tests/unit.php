@@ -4,6 +4,7 @@ require __DIR__ . '/lib.php';
 require __DIR__ . '/../balance_helpers.php';
 require __DIR__ . '/../downpayment_helpers.php';
 require __DIR__ . '/../pricing_helpers.php';
+require __DIR__ . '/../env.php';
 
 $day = fn(string $offset) => (new DateTimeImmutable($offset, new DateTimeZone('Asia/Manila')))->format('Y-m-d');
 $booking = fn(array $change = []) => $change + [
@@ -54,4 +55,20 @@ test('seeded services have unique names, a price and a real section', function (
         same(true, isset(pricing_seed_sections()[$s['section']]), "{$s['name']} section exists");
         same(true, isset(service_form_types()[$s['booking_form']]), "{$s['name']} form exists");
     }
+});
+test('.env values are read, with quotes, symbols and comments', function () {
+    $file = tempnam(sys_get_temp_dir(), 'env');
+    file_put_contents($file, "# note\nT_PLAIN=a#b=c!$1\r\nT_QUOTED=\" two words \"\n T_SPACED = x \nT_EMPTY=\nnot a setting\n");
+    load_env($file);
+    unlink($file);
+    same('a#b=c!$1', env_or('T_PLAIN', 'default'));
+    same(' two words ', env_or('T_QUOTED', 'default'));
+    same('x', env_or('T_SPACED', 'default'));
+    same('default', env_or('T_EMPTY', 'default'));
+    same('default', env_or('T_MISSING', 'default'));
+});
+test('a real environment variable wins over .env', function () {
+    $GLOBALS['RSP_ENV']['T_BOTH'] = 'file';
+    putenv('T_BOTH=server');
+    same('server', env_or('T_BOTH', 'default'));
 });
