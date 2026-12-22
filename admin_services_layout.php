@@ -242,6 +242,7 @@ function svc_admin_page_start(string $title, string $eyebrow = 'Manage', string 
 
 <div class="admin-layout">
 
+    <script src="nav-hover.js"></script>
     <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
         <div class="brand">
             <img src="385319258_714193217393851_8500146797645932462_n (1).jpg" alt="Rewind Studio logo">

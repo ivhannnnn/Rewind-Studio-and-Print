@@ -460,6 +460,7 @@ $initials = function (string $name): string {
 <div class="admin-layout">
 
     <!-- ═══ SIDEBAR ══════════════════════════════════════════════════════ -->
+    <script src="nav-hover.js"></script>
     <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
 
         <div class="brand">

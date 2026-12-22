@@ -832,9 +832,20 @@ hr, .divider {
 /* ---------- Side menu: icons only, slides open on hover ----------
    Only on computers with a mouse. Phones keep the menu button, and touch
    tablets keep the full menu, because they cannot hover.
-   The open menu lies over the page, so the page itself never moves. */
+   The page moves aside for the open menu, so nothing gets covered.
+   "nav-open" comes from nav-hover.js: it keeps the menu open on the next
+   page after a click in the menu. */
 @media screen and (min-width: 769px) and (hover: hover) and (pointer: fine) {
-  .main { margin-left: 88px; }
+  .main {
+    margin-left: 88px;
+    transition: margin-left 0.3s var(--ease-out) 0.18s;   /* closing: same timing as the menu */
+  }
+  html.nav-open .main,
+  .sidebar:hover ~ .main,
+  .sidebar:has(:focus-visible) ~ .main {
+    margin-left: 260px;
+    transition-delay: 0.06s;
+  }
   /* same idea as the 260px rule near the top, for the narrow menu */
   body:has(.sidebar[aria-label="Account navigation"])::before { right: -88px; }
 
@@ -843,10 +854,7 @@ hr, .divider {
     padding-right: 14px;
     overflow-x: hidden;
     scrollbar-width: thin;
-    background: rgba(255, 255, 255, 0.72);   /* open: text must stay readable over the page */
-    box-shadow: 10px 0 36px rgba(10, 10, 10, 0.16);
-    transition: width 0.3s var(--ease-out) 0.06s, background 0.3s var(--ease-out) 0.06s,
-                box-shadow 0.3s var(--ease-out) 0.06s;
+    transition: width 0.3s var(--ease-out) 0.06s;
   }
   .sidebar .brand {
     padding-left: 6px;
@@ -869,26 +877,24 @@ hr, .divider {
   .sidebar .brand span { letter-spacing: 0.05em; }
 
   /* closed: the mouse is not on it, and the keyboard is not in it */
-  .sidebar:not(:hover):not(:has(:focus-visible)) {
+  html:not(.nav-open) .sidebar:not(:hover):not(:has(:focus-visible)) {
     width: 88px;
     scrollbar-width: none;
-    background: rgba(255, 255, 255, 0.45);
-    box-shadow: 6px 0 28px rgba(10, 10, 10, 0.05);
     transition-delay: 0.18s;   /* a short wait, so a small slip does not close it */
   }
-  .sidebar:not(:hover):not(:has(:focus-visible)) .brand {
+  html:not(.nav-open) .sidebar:not(:hover):not(:has(:focus-visible)) .brand {
     background: transparent;
     border-color: transparent;
     overflow: hidden;
   }
-  .sidebar:not(:hover):not(:has(:focus-visible)) .brand img { transform: scale(0.78); }
-  .sidebar:not(:hover):not(:has(:focus-visible)) .brand h2,
-  .sidebar:not(:hover):not(:has(:focus-visible)) .brand span,
-  .sidebar:not(:hover):not(:has(:focus-visible)) nav a > span:not(.badge) {
+  html:not(.nav-open) .sidebar:not(:hover):not(:has(:focus-visible)) .brand img { transform: scale(0.78); }
+  html:not(.nav-open) .sidebar:not(:hover):not(:has(:focus-visible)) .brand h2,
+  html:not(.nav-open) .sidebar:not(:hover):not(:has(:focus-visible)) .brand span,
+  html:not(.nav-open) .sidebar:not(:hover):not(:has(:focus-visible)) nav a > span:not(.badge) {
     opacity: 0;
   }
   /* the unread number sits on the corner of the icon */
-  .sidebar:not(:hover):not(:has(:focus-visible)) nav a .badge {
+  html:not(.nav-open) .sidebar:not(:hover):not(:has(:focus-visible)) nav a .badge {
     position: absolute;
     top: 3px;
     right: 3px;
@@ -900,5 +906,5 @@ hr, .divider {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar, .sidebar * { transition: none !important; }
+  .main, .sidebar, .sidebar * { transition: none !important; }
 }
