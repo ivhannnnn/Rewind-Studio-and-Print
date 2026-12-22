@@ -733,8 +733,6 @@ header {
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
 }
-/* The logo picture has a white background; this filter (in the page) clears it */
-.home-page .hero-image img { filter: url(#clear-white); }
 /* Four cards: an even 2 x 2 instead of three and one left over */
 @media (min-width: 769px) {
     .home-page .features-grid { grid-template-columns: repeat(2, 1fr); }

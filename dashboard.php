@@ -56,7 +56,6 @@ $galleries = rewind_galleries();
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body class="home-page">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="clear-white" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.2126 -0.7152 -0.0722 1 0"/></filter></svg>
 
 <div class="admin-layout">
 
