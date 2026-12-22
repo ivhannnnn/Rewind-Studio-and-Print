@@ -204,7 +204,7 @@ $initials = function (string $name): string {
 
     display: flex;
     flex-direction: column;
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border: 1px solid rgba(255, 255, 255, 0.6);

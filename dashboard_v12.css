@@ -17,8 +17,8 @@
     --gold: #8a8d91;
     --gold-light: #c8cacd;
     --gold-dim: rgba(138,141,145,0.28);
-    --glass-bg:   rgba(255,255,255,0.6);
-    --glass-bg2:  rgba(255,255,255,0.7);
+    --glass-bg:   rgba(255,255,255,0.35);
+    --glass-bg2:  rgba(255,255,255,0.45);
     --glass-bdr:  rgba(255,255,255,0.15);
     --gold-bdr: rgba(138,141,145,0.45);
     --white:      #ffffff;
@@ -241,7 +241,7 @@ header {
     width: 100%;
     padding: 50px 55px;
     border-radius: var(--radius-lg);
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -398,7 +398,7 @@ header {
 .feature-card {
     padding: 40px 24px;
     border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -463,7 +463,7 @@ header {
 .reviews-grid::-webkit-scrollbar-thumb:hover { background: #333333; }
 
 .review-card {
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -541,7 +541,7 @@ header {
     padding: 60px 60px 0;
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.35);
     border-top: 1px solid #000000;
 }
 

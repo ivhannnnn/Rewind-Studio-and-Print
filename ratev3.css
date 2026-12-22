@@ -18,8 +18,8 @@
     --gold: #8a8d91;
     --gold-light: #c8cacd;
     --gold-dim: rgba(138,141,145,0.28);
-    --glass-bg:   rgba(255,255,255,0.6);
-    --glass-bg2:  rgba(255,255,255,0.7);
+    --glass-bg:   rgba(255,255,255,0.35);
+    --glass-bg2:  rgba(255,255,255,0.45);
     --glass-bdr:  rgba(255,255,255,0.15);
     --gold-bdr: rgba(138,141,145,0.45);
     --white:      #ffffff;
@@ -185,7 +185,7 @@ main {
     padding: 44px 40px 48px;
     border-radius: var(--radius-lg);
 
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
 
@@ -205,7 +205,7 @@ main {
     width: 260px;
     height: 260px;
     border-radius: 50%;
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.25);
     pointer-events: none;
 }
 
@@ -216,7 +216,7 @@ main {
     position: static;
     display: block;
     border: none;
-    background: #ffffff;
+    background: none !important;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     padding: 0;
@@ -468,7 +468,7 @@ textarea:focus {
     padding: 60px 60px 0;
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.35);
     border-top: 1px solid #000000;
 }
 
