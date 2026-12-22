@@ -69,9 +69,9 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) {
 //     browser that created it. An email address is not a secret, so
 //     anyone else has to prove it is theirs with the emailed link.
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/customer_session.php';
 $stmt = $conn->prepare(
-    "SELECT id, full_name, password, google_id, facebook_id
-       FROM users WHERE email = ? LIMIT 1"
+    "SELECT * FROM users WHERE email = ? LIMIT 1"
 );
 $stmt->bind_param("s", $email);
 $stmt->execute();
@@ -79,6 +79,12 @@ $existing = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 if ($existing) {
+    if (!empty($existing['is_archived'])) {
+        $_SESSION['login_error'] = "This account is closed. Please contact us if you need it back.";
+        header("Location: login.php");
+        exit();
+    }
+
     $isRealAccount = !empty($existing['password'])
         || !empty($existing['google_id'])
         || !empty($existing['facebook_id']);
@@ -131,6 +137,7 @@ $_SESSION['user'] = [
     'full_name' => htmlspecialchars($name, ENT_QUOTES, 'UTF-8'),
     'email'     => $email,
     'is_guest'  => true,
+    'key'       => customer_session_key($conn, (int) $new_user_id),
 ];
 
 // Rotate the CSRF token now that the session id changed.

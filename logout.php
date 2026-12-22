@@ -10,6 +10,7 @@ require_once __DIR__ . '/session_boot.php';
 
 require_once __DIR__ . '/guest_cookie.php';
 guest_cookie_set('');   // the next person on this computer must not get back in
+setcookie('rsp_contact_ids', '', ['expires' => 1, 'path' => '/']);   // or read the messages sent from it
 
 $_SESSION = [];
 

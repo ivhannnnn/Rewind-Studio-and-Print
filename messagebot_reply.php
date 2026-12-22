@@ -20,6 +20,7 @@
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php"); // already pulls in config.php via require_once — don't include it again here
+require_once __DIR__ . '/customer_session.php';
 include_once __DIR__ . "/message_helpers.php";
 ensure_message_tables($conn);
 

@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/customer_session.php';
 
 $loggedInNow = isset($_SESSION['user']);
 $userName    = $_SESSION['user']['full_name'] ?? '';

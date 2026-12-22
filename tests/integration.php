@@ -216,3 +216,114 @@ test('only a completed booking can be reviewed', function () use ($conn, $book) 
 test('library example pages are gone', function () {
     same([404, 404], [get('PHPMailer/get_oauth_token.php')[0], get('phpqrcode/index.php')[0]]);
 });
+
+// ── Loopholes closed in December 2026 ──────────────────────────────────────
+$member = function (int $id, string $name) use ($conn, $hash): Closure {
+    $conn->execute_query('INSERT INTO users (id, username, full_name, email, password) VALUES (?, ?, ?, ?, ?)',
+        [$id, $name, ucfirst($name), "$name@example.test", $hash]);
+    return function () use ($name) {
+        $b = browser();
+        same('dashboard.php', $b('logins.php', ['username' => $name, 'password' => 'Correct1pw'])[2], "$name logs in");
+        return $b;
+    };
+};
+test('Google login takes an account back from whoever signed up with that email', function () use ($conn, $google) {
+    $conn->query("DELETE FROM users WHERE google_id = 'g-new'");
+    $stranger = browser();
+    $stranger('signup.php', ['username' => 'stranger', 'full_name' => 'S', 'email' => 'new.person@example.test', 'password' => 'Stranger1pw'], 'login.php');
+    same('dashboard.php', $stranger('logins.php', ['username' => 'stranger', 'password' => 'Stranger1pw'])[2], 'stranger is in');
+    [$to, $cookie] = $google('new');
+    same(['index.php', 200], [$to, get('profile.php', $cookie)[0]], 'the owner is in');
+    same('login.php', $stranger('profile.php')[2], 'stranger is logged out');
+    same('login.php', $stranger('logins.php', ['username' => 'stranger', 'password' => 'Stranger1pw'])[2], 'old password');
+});
+test('changing the email removes the Google link, and needs a password', function () use ($conn, $member) {
+    $b = $member(60, 'linked')();
+    $conn->query("UPDATE users SET google_id = 'g-60' WHERE id = 60");
+    same('login.php', $b('profile.php')[2], 'a new Google link logs older logins out');
+    $b('logins.php', ['username' => 'linked', 'password' => 'Correct1pw']);
+    $save = ['update_profile' => 1, 'full_name' => 'Linked', 'username' => 'linked', 'email' => 'other@example.test'];
+    $b('profile.php', $save, 'profile.php');
+    same(['other@example.test', null], $conn->query('SELECT email, google_id FROM users WHERE id = 60')->fetch_row(), 'saved');
+    same(200, $b('profile.php')[0], 'still logged in');
+});
+test('a new password logs out every other browser', function () use ($conn, $member) {
+    $login = $member(61, 'pat');
+    [$own, $other] = [$login(), $login()];
+    $own('profile.php', ['change_password' => 1, 'current_password' => 'Correct1pw', 'new_password' => 'Second1pw', 'confirm_password' => 'Second1pw'], 'profile.php');
+    same([200, 'login.php'], [$own('profile.php')[0], $other('profile.php')[2]], 'after a change');
+    $token = str_repeat('ab', 16);
+    $conn->execute_query('INSERT INTO forgot_password (user_id, token, expires_at) VALUES (61, ?, ?)', [$token, date('Y-m-d H:i:s', time() + 600)]);
+    browser()("reset_password.php?token=$token", ['password' => 'Third1pw', 'password2' => 'Third1pw']);
+    same('login.php', $own('profile.php')[2], 'after a reset');
+});
+test('archived accounts are logged out and cannot log in', function () use ($conn, $member) {
+    $b = $member(62, 'archie')();
+    $conn->query('UPDATE users SET is_archived = 1 WHERE id = 62');
+    same('login.php', $b('dashboard.php')[2], 'open login');
+    same('login.php', $b('logins.php', ['username' => 'archie', 'password' => 'Correct1pw'])[2], 'new login');
+    $conn->query('UPDATE users SET is_archived = 0 WHERE id = 62');
+    same('dashboard.php', $b('logins.php', ['username' => 'archie', 'password' => 'Correct1pw'])[2], 'after restoring');
+});
+test("a username cannot be another person's email", function () use ($conn, $member) {
+    $mal = $member(63, 'mal')();
+    $victim = $member(64, 'vic');
+    $mal('profile.php', ['update_profile' => 1, 'full_name' => 'Mal', 'username' => 'vic@example.test', 'email' => 'mal@example.test'], 'profile.php');
+    same('mal', $conn->query('SELECT username FROM users WHERE id = 63')->fetch_row()[0], 'username');
+    $conn->query("UPDATE users SET username = 'vic@example.test' WHERE id = 63");   // one saved before the rule
+    $b = browser();
+    $b('logins.php', ['username' => 'vic@example.test', 'password' => 'Correct1pw']);
+    same(true, str_contains($b('profile.php')[1], 'value="vic@example.test"') && !str_contains($b('profile.php')[1], 'mal@example.test'), 'the email opens its owner\'s account');
+});
+test('bookings need a real date from today to 2 years ahead', function () use ($conn, $member) {
+    $conn->query('DELETE FROM bookings');
+    $b = $member(65, 'dates')();
+    $try = function (string $date) use ($b, $conn): int {
+        $conn->query('DELETE FROM bookings');
+        $b('process_booking.php', ['agree_nonrefundable' => 1, 'service_name' => 'Gold Package', 'event_date' => $date, 'event_time' => '2:00 PM', 'phone' => '09171234567',
+            'location' => 'L', 'client_address' => 'A', 'event_type' => 'E', 'church' => 'C', 'reception' => 'R'], 'book.php?service=Gold%20Package');
+        return $conn->query('SELECT id FROM bookings')->num_rows;
+    };
+    same(1, $try(date('Y-m-d', strtotime('+1 year'))), 'next year');
+    foreach (['2020-01-01', date('Y') . '-1-01', date('Y') . '-9-9', '2027-02-31', '9000-01-01', 'zzz', ''] as $date) {
+        same(0, $try($date), "date '$date'");
+    }
+});
+test('one payment takes one receipt until it is rejected', function () use ($conn, $book, $member, $app) {
+    $b = $member(66, 'payer')();
+    $id = $book(['user_id' => 66, 'status' => 'Approved', 'approved_at' => date('Y-m-d H:i:s'), 'package_price' => 1000, 'down_payment' => 300]);
+    $png = tempnam(sys_get_temp_dir(), 'png');
+    file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+    $send = fn() => $b('submit_payment.php', ['booking_id' => $id, 'amount' => 300, 'reference_number' => 'ABC12345',
+        'receipt_image' => new CURLFile($png, 'image/png', 'r.png')], 'booking_status.php')[2];
+    $files = fn() => count(glob("$app/uploads/receipts/receipt_{$id}_*"));
+    same(["success.php?booking_id=$id", '', 1], [$send(), $send(), $files()], 'second receipt is refused');
+    $conn->query("UPDATE bookings SET payment_status = 'Unpaid' WHERE id = $id");
+    same("success.php?booking_id=$id", $send(), 'after a rejection');
+});
+test('contact messages and invite codes are limited even with new cookies', function () use ($conn) {
+    $conn->query('DELETE FROM contact_messages');
+    for ($i = 0; $i < 12; $i++) {
+        browser()('contact.php', ['name' => 'N', 'email' => 'n@example.test', 'subject' => 'S', 'message' => 'M'], 'contact.php');
+    }
+    same(10, $conn->query('SELECT id FROM contact_messages')->num_rows, 'messages saved');
+    $code = fn(string $c) => browser()('admin_register.php', ['register' => 1, 'invite_code' => $c, 'full_name' => 'E', 'username' => 'evil',
+        'password' => 'Correct1pw', 'confirm_password' => 'Correct1pw'], 'admin_register.php')[1];
+    for ($i = 0; $i < 5; $i++) {
+        same(true, str_contains($code("guess$i"), 'Invalid invite code'), "guess $i");
+    }
+    same(true, str_contains($code('test-invite-code'), 'Too many attempts'), 'the right code while blocked');
+    $conn->query('UPDATE login_attempts SET created_at = created_at - INTERVAL 16 MINUTE');
+    same(true, str_contains($code('test-invite-code'), 'Account created'), 'the right code later');
+});
+test('messages sent from a shared computer are gone after logout', function () use ($conn, $member) {
+    $b = browser();
+    $b('contact.php', ['name' => 'N', 'email' => 'n@example.test', 'subject' => 'S', 'message' => 'BEFORE-LOGIN'], 'contact.php');
+    same(true, str_contains($b('contact.php')[1], 'BEFORE-LOGIN'), 'a visitor sees their own message');
+    $member(67, 'shared');
+    $b('logins.php', ['username' => 'shared', 'password' => 'Correct1pw']);
+    $b('contact.php', ['name' => 'N', 'email' => 'n@example.test', 'subject' => 'S', 'message' => 'LOGGED-IN'], 'contact.php');
+    same(true, str_contains($b('contact.php')[1], 'LOGGED-IN'), 'the customer sees theirs');
+    $b('logout.php');
+    same(0, preg_match('/BEFORE-LOGIN|LOGGED-IN/', $b('contact.php')[1]), 'after logout');
+});

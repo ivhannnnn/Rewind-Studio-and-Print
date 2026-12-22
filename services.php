@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include 'db.php';
+require_once __DIR__ . '/customer_session.php';
 require_once __DIR__ . '/downpayment_helpers.php';
 require_once __DIR__ . '/pricing_helpers.php';
 
