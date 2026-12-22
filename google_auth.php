@@ -11,13 +11,38 @@
  * No external library required — uses PHP cURL only.
  */
 
+require_once __DIR__ . '/config.php';   // GOOGLE_* settings, from .env
+
+// ── Coming back from Google ────────────────────────────────────────────────
+// The session cookie is SameSite=Strict, so the browser does not send it on a
+// redirect that started at google.com. Continue from a page of our own, where
+// it is sent. This must run before session_start(), which would otherwise
+// replace the visitor's session with an empty one.
+if ((isset($_GET['code']) || isset($_GET['error'])) && !isset($_GET['returned'])) {
+    require_once __DIR__ . '/security_headers.php';
+    header('Cache-Control: no-store');
+    $next = 'google_auth.php?' . http_build_query([
+        'state'    => (string) ($_GET['state'] ?? ''),
+        isset($_GET['code']) ? 'code' : 'error' => (string) ($_GET['code'] ?? $_GET['error']),
+        'returned' => 1,
+    ]);
+    $next = htmlspecialchars($next, ENT_QUOTES, 'UTF-8');
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Signing in</title>'
+       . '<meta http-equiv="refresh" content="0;url=' . $next . '"></head>'
+       . '<body><p>Signing you in. <a href="' . $next . '">Continue</a></p></body></html>';
+    exit();
+}
+
 // ── Session hardening ──────────────────────────────────────────────────────
-require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/auth_redirect.php';
 
 require_once 'db.php';          // provides $conn (mysqli)
-require_once 'google_config.php';
+
+const GOOGLE_LOGIN_SUCCESS_URL = 'index.php';
+const GOOGLE_AUTH_URL     = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL    = 'https://oauth2.googleapis.com/token';
+const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
 
 // ── Helper: cURL POST ──────────────────────────────────────────────────────
 function curl_post(string $url, array $fields): array
@@ -33,7 +58,6 @@ function curl_post(string $url, array $fields): array
     ]);
     $response = curl_exec($ch);
     $error    = curl_error($ch);
-    curl_close($ch);
 
     if ($error) {
         throw new RuntimeException("cURL error: $error");
@@ -54,7 +78,6 @@ function curl_get_bearer(string $url, string $token): array
     ]);
     $response = curl_exec($ch);
     $error    = curl_error($ch);
-    curl_close($ch);
 
     if ($error) {
         throw new RuntimeException("cURL error: $error");
@@ -69,6 +92,16 @@ function abort(string $message): never
     $_SESSION['login_error'] = $message;
     header('Location: login.php');
     exit();
+}
+
+// ── Not set up yet: say so instead of sending visitors to a Google error ───
+if (
+    in_array(GOOGLE_CLIENT_ID, ['', 'YOUR_GOOGLE_CLIENT_ID_HERE'], true) ||
+    in_array(GOOGLE_CLIENT_SECRET, ['', 'YOUR_GOOGLE_CLIENT_SECRET_HERE'], true) ||
+    !preg_match('#^https?://#', GOOGLE_REDIRECT_URI)
+) {
+    error_log('[Google OAuth] Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL in .env');
+    abort('Google login is not available yet. Please log in with your email and password.');
 }
 
 // ── Determine action ───────────────────────────────────────────────────────
@@ -152,7 +185,6 @@ try {
     $google_id   = $google_user['sub']            ?? '';
     $email       = strtolower(trim($google_user['email']));
     $full_name   = trim($google_user['name']      ?? '');
-    $picture     = $google_user['picture']        ?? '';
     $verified    = (bool) ($google_user['email_verified'] ?? false);
 
     if (!$verified) {
@@ -164,23 +196,13 @@ try {
     }
 
     /* ── 2f. Find or create user in database ────────────────────────────── */
-    /*
-     * Expected users table columns (add google_id + avatar if missing):
-     *
-     *   ALTER TABLE users
-     *     ADD COLUMN google_id  VARCHAR(50)  DEFAULT NULL,
-     *     ADD COLUMN avatar     VARCHAR(500) DEFAULT NULL,
-     *     ADD UNIQUE INDEX idx_google_id (google_id);
-     *
-     * The query below tries to match on google_id first (returning users),
-     * then falls back to email (existing account linking).
-     */
-
+    // Match on google_id first (returning users), then on email, which links
+    // an existing account.
     $user = null;
 
     // 1. Look up by google_id
     $stmt = $conn->prepare(
-        "SELECT id, full_name, username, email, avatar
+        "SELECT id, full_name, username, email
          FROM users
          WHERE google_id = ?
          LIMIT 1"
@@ -193,7 +215,7 @@ try {
     // 2. Fall back to email match (link existing account)
     if (!$user) {
         $stmt = $conn->prepare(
-            "SELECT id, full_name, username, email, avatar
+            "SELECT id, full_name, username, email
              FROM users
              WHERE email = ?
              LIMIT 1"
@@ -204,16 +226,15 @@ try {
         $stmt->close();
 
         if ($user) {
-            // Link google_id and update avatar on the existing account
+            // Link google_id to the existing account
             $upd = $conn->prepare(
                 "UPDATE users
-                 SET google_id = ?, avatar = ?
+                 SET google_id = ?
                  WHERE id = ?"
             );
-            $upd->bind_param('ssi', $google_id, $picture, $user['id']);
+            $upd->bind_param('si', $google_id, $user['id']);
             $upd->execute();
             $upd->close();
-            $user['avatar'] = $picture;
         }
     }
 
@@ -240,10 +261,10 @@ try {
 
         // No password for Google-only accounts (NULL)
         $ins = $conn->prepare(
-            "INSERT INTO users (full_name, username, email, password, google_id, avatar, created_at)
-             VALUES (?, ?, ?, NULL, ?, ?, NOW())"
+            "INSERT INTO users (full_name, username, email, password, google_id, created_at)
+             VALUES (?, ?, ?, NULL, ?, NOW())"
         );
-        $ins->bind_param('sssss', $full_name, $username, $email, $google_id, $picture);
+        $ins->bind_param('ssss', $full_name, $username, $email, $google_id);
 
         if (!$ins->execute()) {
             throw new RuntimeException('Failed to create user account: ' . $conn->error);
@@ -257,19 +278,18 @@ try {
             'full_name' => $full_name,
             'username'  => $username,
             'email'     => $email,
-            'avatar'    => $picture,
         ];
     }
 
     /* ── 2g. Start authenticated session ────────────────────────────────── */
     session_regenerate_id(true);   // prevent session fixation
 
+    // Stored as is, like logins.php: pages escape these when printing them.
     $_SESSION['user'] = [
-        'id'        => (int)   $user['id'],
-        'full_name' => htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8'),
-        'username'  => htmlspecialchars($user['username'],  ENT_QUOTES, 'UTF-8'),
-        'email'     => htmlspecialchars($user['email'],     ENT_QUOTES, 'UTF-8'),
-        'avatar'    => $user['avatar'] ?? '',   // Google profile picture URL
+        'id'        => (int) $user['id'],
+        'full_name' => $user['full_name'],
+        'username'  => $user['username'],
+        'email'     => $user['email'],
         'auth'      => 'google',
     ];
     $_SESSION['login_time'] = time();
@@ -284,4 +304,4 @@ try {
     // Log the real error, show a safe message to the user
     error_log('[Google OAuth] ' . $e->getMessage());
     abort('Google login failed. Please try again or use email/password.');
-}
+}

@@ -6,7 +6,7 @@ require "$app/db.php";
 require "$app/downpayment_helpers.php";
 require "$app/reschedule_helpers.php";
 
-function get(string $path): array
+function get(string $path, string $cookie = ''): array
 {
     global $url;
     $c = curl_init("$url/$path");
@@ -14,6 +14,7 @@ function get(string $path): array
     curl_setopt_array($c, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 20,
+        CURLOPT_COOKIE => $cookie,
         CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$headers) {
             [$k, $v] = array_pad(explode(':', $line, 2), 2, '');
             $headers[strtolower(trim($k))] = trim($v);
@@ -71,4 +72,44 @@ test('an event cannot be moved to a day that already has one', function () use (
     same(false, reschedule_booking($conn, $id, $taken, '10:00', 'Family emergency', 'Tester')['ok'], 'taken day');
     same(true, reschedule_booking($conn, $id, $free, '10:00', 'Family emergency', 'Tester')['ok'], 'free day');
     same($free, $conn->query("SELECT event_date FROM bookings WHERE id = $id")->fetch_row()[0], 'saved date');
+});
+
+// Signs in with Google and returns [where it ends up, session cookie].
+$google = function (string $code, ?string $state = null): array {
+    [$status, , $headers] = get('google_auth.php?action=login');
+    same(302, $status, 'login redirects to Google');
+    $cookie = strtok($headers['set-cookie'], ';');
+    parse_str(parse_url($headers['location'], PHP_URL_QUERY), $sent);
+    same($GLOBALS['url'] . '/google_auth.php', $sent['redirect_uri'], 'redirect_uri');
+
+    // The session cookie is SameSite=Strict, so browsers leave it out here.
+    $back = 'google_auth.php?' . http_build_query(['state' => $state ?? $sent['state'], 'code' => $code]);
+    [$status, $body, $headers] = get($back);
+    same(200, $status, 'return from Google');
+    same(false, isset($headers['set-cookie']), 'the return replaces the session');
+    same(1, preg_match('/url=([^"]+)"/', $body, $m), 'the return page continues by itself');
+
+    [, , $headers] = get(html_entity_decode($m[1]), $cookie);
+    return [$headers['location'] ?? null, isset($headers['set-cookie']) ? strtok($headers['set-cookie'], ';') : $cookie];
+};
+test('Google login creates an account and signs in', function () use ($conn, $google) {
+    [$to, $cookie] = $google('new');
+    same('index.php', $to);
+    $user = $conn->query("SELECT id, full_name, email, password FROM users WHERE google_id = 'g-new'")->fetch_assoc();
+    same(["Ana O'Brien", 'new.person@example.test', null], [$user['full_name'], $user['email'], $user['password']]);
+    [$code, $body] = get('dashboard.php', $cookie);
+    same(200, $code, 'dashboard status');
+    same(true, str_contains($body, 'Ana O&#039;Brien'), 'name shown correctly');
+    same('index.php', $google('new')[0], 'second login');
+    same('1', (string) $conn->query("SELECT COUNT(*) FROM users WHERE google_id = 'g-new'")->fetch_row()[0], 'accounts');
+});
+test('Google login uses the existing account with that email', function () use ($conn, $google) {
+    same('index.php', $google('client')[0]);
+    same('g-client', $conn->query('SELECT google_id FROM users WHERE id = 1')->fetch_row()[0]);
+});
+test('Google login refuses a wrong state, a bad code and an unverified email', function () use ($conn, $google) {
+    same('login.php', $google('new', 'forged')[0], 'wrong state');
+    same('login.php', $google('nonsense')[0], 'bad code');
+    same('login.php', $google('unverified')[0], 'unverified email');
+    same(0, $conn->query("SELECT id FROM users WHERE email = 'bad@example.test'")->num_rows, 'no account made');
 });

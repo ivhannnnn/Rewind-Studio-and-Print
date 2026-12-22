@@ -43,7 +43,7 @@ if (!empty($_POST['username']) && !empty($_POST['password'])) {
 
     if ($result->num_rows > 0) {
         $row = $result->fetch_assoc();
-        if (password_verify($password, $row['password'])) {
+        if (password_verify($password, $row['password'] ?? '')) {
             session_regenerate_id(true); // prevent session fixation
             $_SESSION['user'] = [
                 'id'        => $row['id'],

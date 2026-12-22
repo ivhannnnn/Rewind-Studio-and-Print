@@ -56,9 +56,16 @@ check "deploy tools stay out of the web root" no "$([ -e "$app/deploy" ] || [ -e
 
 echo "site"
 port=${TEST_PORT:-8099}
+google="http://127.0.0.1:$((port + 1))"
+export APP_URL="http://127.0.0.1:$port" GOOGLE_CLIENT_ID=test-id GOOGLE_CLIENT_SECRET=test-secret
+sed -i -e "s#https://accounts.google.com/o/oauth2/v2/auth#$google/auth#" \
+  -e "s#https://oauth2.googleapis.com/token#$google/token#" \
+  -e "s#https://www.googleapis.com/oauth2/v3/userinfo#$google/userinfo#" "$app/google_auth.php"
+php -S "127.0.0.1:$((port + 1))" tests/fake_google.php > "$work/google.log" 2>&1 &
+fake=$!
 php -S "127.0.0.1:$port" -t "$app" > "$work/server.log" 2>&1 &
 server=$!
-trap 'kill $server' EXIT
+trap 'kill $server $fake' EXIT
 for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/robots.txt" && break; sleep 0.1; done
 if ! php tests/integration.php "$app" "http://127.0.0.1:$port"; then
   tail -40 "$work/server.log"
