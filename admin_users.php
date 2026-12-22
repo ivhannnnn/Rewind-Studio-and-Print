@@ -65,13 +65,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['csrf_token'])) {
         $id = (int) $_POST['delete_id'];
         /* Extra safety: permanent delete only allowed once a user is
            already archived, so this can never be a one-click accident
-           from the active list. */
-        $stmt = $conn->prepare("DELETE FROM users WHERE id=? AND is_admin=0 AND is_archived=1");
+           from the active list. Never with bookings: those would vanish
+           from the admin pages while still holding their dates. */
+        $stmt = $conn->prepare("DELETE FROM users WHERE id=? AND is_admin=0 AND is_archived=1
+            AND NOT EXISTS (SELECT 1 FROM bookings WHERE bookings.user_id = users.id)");
         $stmt->bind_param("i", $id);
         $stmt->execute();
         $_SESSION['msg'] = $stmt->affected_rows > 0
             ? ['type' => 'success', 'text' => 'User #' . $id . ' permanently deleted.']
-            : ['type' => 'error',   'text' => 'That user must be archived before it can be permanently deleted.'];
+            : ['type' => 'error',   'text' => 'Only archived users without any bookings can be permanently deleted.'];
     }
 
     /* Rotate token */
@@ -372,6 +374,9 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
                                     Restore
                                 </button>
                             </form>
+                            <?php if ($user['total_bookings'] > 0): ?>
+                            <span class="price-label">Has bookings, so the account is kept in the archive.</span>
+                            <?php else: ?>
                             <form method="POST"
                                   onsubmit="return confirm('Permanently delete <?= htmlspecialchars(addslashes($user['full_name']), ENT_QUOTES, 'UTF-8') ?>?\n\nAll their data will be removed. This cannot be undone.')">
                                 <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
@@ -382,6 +387,7 @@ $csrf       = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
                                     Delete Permanently
                                 </button>
                             </form>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
 

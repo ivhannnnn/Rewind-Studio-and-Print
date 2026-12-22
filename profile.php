@@ -138,6 +138,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $update->bind_param("si", $hashed, $user_id);
 
             if ($update->execute()) {
+                $del = $conn->prepare("DELETE FROM forgot_password WHERE user_id = ?"); // old reset links stop working
+                $del->bind_param("i", $user_id);
+                $del->execute();
                 $_SESSION['csrf_token'] = bin2hex(random_bytes(32)); // rotate after sensitive action
                 $_SESSION['user']['key'] = customer_session_key($conn, $user_id); // other browsers are logged out
                 $_SESSION['msg'] = ['type' => 'success', 'text' => 'Your password has been changed.'];

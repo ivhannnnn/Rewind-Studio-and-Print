@@ -120,7 +120,7 @@ function browser(): Closure
 {
     $c = curl_init();
     curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_COOKIEFILE => '']);
-    $send = function (string $path, ?array $fields = null) use ($c): array {
+    $send = function (string $path, array|string|null $fields = null) use ($c): array {
         curl_setopt($c, CURLOPT_URL, $GLOBALS['url'] . "/$path");
         $fields === null
             ? curl_setopt($c, CURLOPT_HTTPGET, true)
@@ -128,7 +128,7 @@ function browser(): Closure
         $body = (string) curl_exec($c);
         return [curl_getinfo($c, CURLINFO_RESPONSE_CODE), $body, basename((string) curl_getinfo($c, CURLINFO_REDIRECT_URL))];
     };
-    return function (string $path, ?array $fields = null, ?string $form = null) use ($send): array {
+    return function (string $path, array|string|null $fields = null, ?string $form = null) use ($send): array {
         if ($form !== null) {
             same(1, preg_match('/name="csrf_token"\s+value="(\w+)"/', $send($form)[1], $m), "form on $form");
             $fields['csrf_token'] = $m[1];
@@ -410,4 +410,65 @@ test('a payment reference works for one payment only', function () use ($conn, $
     same('booking_status.php', $pay('submit_balance_payment.php', $first, 'GCASH778'), 'a new number for the balance');
     $conn->query("UPDATE bookings SET payment_status = 'Pending Verification', reference_number = 'GCASH777' WHERE id = $second");   // one sent before the rule
     same(true, str_contains($boss()('admin_payments.php')[1], 'used more than once'), 'the admin is warned');
+});
+
+// ── Third round, December 2026 ─────────────────────────────────────────────
+test('a customer with bookings can be archived but not deleted', function () use ($conn, $book, $member, $boss) {
+    $member(910, 'keeper');
+    $member(911, 'leaver');
+    $id = $book(['user_id' => 910, 'status' => 'Confirmed', 'payment_status' => 'Paid']);
+    $conn->query('UPDATE users SET is_archived = 1 WHERE id IN (910, 911)');
+    $b = $boss();
+    $page = $b('admin_users.php?view=archived')[1];
+    same([0, 1], [substr_count($page, 'name="delete_id" value="910"'), substr_count($page, 'name="delete_id" value="911"')], 'delete buttons');
+    foreach ([910, 911] as $user) {
+        $b('admin_users.php', ['view' => 'archived', 'delete_id' => $user], 'admin_users.php?view=archived');
+    }
+    same([[910]], array_map(fn($r) => [(int) $r[0]], $conn->query('SELECT id FROM users WHERE id IN (910, 911)')->fetch_all()), 'accounts left');
+    same(true, str_contains($b('admin_bookings.php')[1], "bk-detail-$id\""), 'the booking is still shown');
+});
+test('chat limits count every login of the customer', function () use ($conn, $book, $member) {
+    $login = $member(912, 'chatty');
+    $id = $book(['user_id' => 912]);
+    $say = function (Closure $b) use ($id): int {
+        preg_match('/CSRF_TOKEN\s*=\s*"(\w+)"/', $b("user_message.php?booking_id=$id")[1], $m);
+        return $b('save_message.php', json_encode(['csrf_token' => $m[1] ?? '', 'booking_id' => $id, 'message' => 'Hi']))[0];
+    };
+    $later = fn(int $s) => $conn->query("UPDATE messages SET created_at = created_at - INTERVAL $s SECOND WHERE user_id = 912");
+    same(200, $say($login()), 'first message');
+    $conn->query('UPDATE messages SET created_at = NOW() + INTERVAL 5 SECOND WHERE user_id = 912');   // however slow the test is
+    same(429, $say($login()), 'another login right away');
+    $later(10);
+    same(200, $say($login()), 'a little later');
+    for ($i = 0; $i < 18; $i++) {
+        $conn->query("INSERT INTO messages (user_id, booking_id, message, sender, status, created_at) VALUES (912, $id, 'x', 'user', 'read', NOW() - INTERVAL 5 SECOND)");
+    }
+    $later(3);
+    same(429, $say($login()), 'more than 20 in a minute');
+    $later(61);
+    same(200, $say($login()), 'a minute later');
+});
+test('events need a real time', function () use ($conn, $member) {
+    $b = $member(913, 'timely')();
+    $order = function (string $time) use ($b, $conn): bool {
+        $conn->query('DELETE FROM bookings WHERE user_id = 913');
+        $b('process_booking.php', ['agree_nonrefundable' => 1, 'service_name' => 'Gold Package', 'event_date' => date('Y-m-d', strtotime('+200 days')), 'event_time' => $time,
+            'phone' => '09171234567', 'location' => 'L', 'client_address' => 'A', 'event_type' => 'E', 'church' => 'C', 'reception' => 'R'], 'book.php?service=Gold%20Package');
+        return $conn->query('SELECT id FROM bookings WHERE user_id = 913')->num_rows === 1;
+    };
+    foreach (['14:00', '00:30', '23:59', '2:00 PM', '02:00pm', '12:15 AM'] as $time) {
+        same(true, $order($time), $time);
+    }
+    foreach (['99:99', '24:00', '14:60', '13:00 PM', '0:10 AM', 'noon', '14:00 <b>'] as $time) {
+        same(false, $order($time), $time);
+    }
+});
+test('changing the password cancels an old reset link', function () use ($conn, $member) {
+    $b = $member(914, 'relinked')();
+    $token = str_repeat('ab', 16);
+    $conn->execute_query('INSERT INTO forgot_password (user_id, token, expires_at) VALUES (914, ?, ?)', [$token, date('Y-m-d H:i:s', time() + 86400)]);
+    $works = fn() => str_contains(browser()("reset_password.php?token=$token")[1], 'name="password2"');
+    same(true, $works(), 'before');
+    $b('profile.php', ['change_password' => 1, 'current_password' => 'Correct1pw', 'new_password' => 'Another1pw', 'confirm_password' => 'Another1pw'], 'profile.php');
+    same(false, $works(), 'after');
 });
