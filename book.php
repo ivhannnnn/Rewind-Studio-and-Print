@@ -417,7 +417,7 @@ $studio_slots_json     = json_encode($studio_slots);
                 <div class="form-row">
                     <div class="form-group">
                         <label for="family_count">Total # of People<?= $appliesExtraFee ? '<span class="req" aria-hidden="true"> *</span>' : '' ?></label>
-                        <input type="number" id="family_count" name="family_count" min="1" placeholder="e.g. 4"<?= $appliesExtraFee ? ' required' : '' ?>>
+                        <input type="number" id="family_count" name="family_count" min="1" max="<?= PRICING_MAX_PAX ?>" placeholder="e.g. 4"<?= $appliesExtraFee ? ' required' : '' ?>>
                         <?php if ($appliesExtraFee): ?>
                         <small class="field-hint">Up to <?= (int) $freePaxLimit ?> included. Extra person: +<?= htmlspecialchars(pricing_peso($extraPersonRate), ENT_QUOTES, 'UTF-8') ?> each beyond <?= (int) $freePaxLimit ?>. 3 years old and below shoot free.</small>
                         <?php else: ?>

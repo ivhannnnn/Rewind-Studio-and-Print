@@ -5,6 +5,7 @@
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
 require_once __DIR__ . '/customer_session.php';
+require_once __DIR__ . '/login_limits.php';
 
 if (!isset($_SESSION['user'])) {
     header("Location: login.php");
@@ -16,6 +17,22 @@ $user_id = (int) $_SESSION['user']['id'];
 // CSRF token
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+/** What is wrong with the current password that was typed, or null when it is right. */
+function current_password_error(mysqli $conn, int $user_id, string $hash, string $wrong): ?string
+{
+    $limits = login_limits('profile', "#$user_id");
+    if (login_blocked($conn, $limits)) {
+        return LOGIN_LIMIT_MESSAGE;
+    }
+    $typed = $_POST['current_password'] ?? '';
+    if (is_string($typed) && password_verify($typed, $hash)) {
+        login_attempts_clear($conn, $limits);
+        return null;
+    }
+    login_attempt_add($conn, $limits);
+    return $wrong;
 }
 
 /* ── Handle form submissions ──────────────────────────────────────────── */
@@ -45,9 +62,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $unlink_google = $email_changed && !empty($old['google_id']);
 
         if ($full_name === '') $errors[] = "Full name is required.";
+        if (mb_strlen($full_name) > 100) $errors[] = "Full name must be 100 characters or fewer.";
         if ($username === '')  $errors[] = "Username is required.";
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = "Please enter a valid email address.";
+        } elseif (mb_strlen($email) > 100) {
+            $errors[] = "Email must be 100 characters or fewer.";
         }
 
         // Same rule as signup.php. Without it, someone could take another
@@ -61,8 +81,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // The email is the key to the account (password resets go there), so an
         // open browser alone is not enough to change it.
-        if ($email_changed && !empty($old['password']) && !password_verify((string) ($_POST['current_password'] ?? ''), $old['password'])) {
-            $errors[] = "To change your email, please enter your current password.";
+        if ($email_changed && !empty($old['password'])
+            && ($error = current_password_error($conn, $user_id, $old['password'], "To change your email, please enter your current password."))) {
+            $errors[] = $error;
         }
 
         if (empty($errors)) {
@@ -108,7 +129,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* ── Change password ─────────────────────────────────────────────── */
     if (isset($_POST['change_password'])) {
-        $current_password = $_POST['current_password'] ?? '';
         $new_password      = $_POST['new_password']      ?? '';
         $confirm_password  = $_POST['confirm_password']  ?? '';
 
@@ -122,8 +142,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Accounts created via Google/Facebook may not have a password yet —
         // in that case there's nothing to verify, they're just setting one.
-        if ($has_password && !password_verify($current_password, $row['password'])) {
-            $errors[] = "Current password is incorrect.";
+        if ($has_password && ($error = current_password_error($conn, $user_id, $row['password'], "Current password is incorrect."))) {
+            $errors[] = $error;
         }
         if (strlen($new_password) < 8) {
             $errors[] = "New password must be at least 8 characters.";
@@ -482,7 +502,7 @@ $current = basename($_SERVER['PHP_SELF']);
                     <label class="form-label" for="full_name">Full Name</label>
                     <div class="input-icon-group">
                         <i class="fas fa-user" aria-hidden="true"></i>
-                        <input type="text" id="full_name" name="full_name" required
+                        <input type="text" id="full_name" name="full_name" required maxlength="100"
                                value="<?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                 </div>
@@ -500,7 +520,7 @@ $current = basename($_SERVER['PHP_SELF']);
                     <label class="form-label" for="email">Email</label>
                     <div class="input-icon-group">
                         <i class="fas fa-envelope" aria-hidden="true"></i>
-                        <input type="email" id="email" name="email" required
+                        <input type="email" id="email" name="email" required maxlength="100"
                                value="<?= htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                 </div>

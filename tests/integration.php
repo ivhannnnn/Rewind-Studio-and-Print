@@ -472,3 +472,66 @@ test('changing the password cancels an old reset link', function () use ($conn, 
     $b('profile.php', ['change_password' => 1, 'current_password' => 'Correct1pw', 'new_password' => 'Another1pw', 'confirm_password' => 'Another1pw'], 'profile.php');
     same(false, $works(), 'after');
 });
+
+// ── Fourth round, December 2026 ────────────────────────────────────────────
+test('clearing all data needs the word DELETE and no active or paid booking', function () use ($conn, $book, $boss) {
+    $conn->query('DELETE FROM bookings');
+    $b = $boss();
+    // The token comes from another page: the button itself is hidden while there is a booking to keep.
+    $clear = function (?string $word) use ($b, $conn): int {
+        $b('admin_dashboard.php', ['clear_all' => 1] + ($word === null ? [] : ['confirm_text' => $word]), 'admin_pricing.php');
+        return $conn->query('SELECT id FROM bookings')->num_rows;
+    };
+    foreach ([['Pending', 'Unpaid'], ['Approved', 'Unpaid'], ['Confirmed', 'Paid'], ['Completed', 'Paid'], ['Cancelled', 'Pending Verification']] as [$status, $paid]) {
+        $conn->query('DELETE FROM bookings');
+        $book(['status' => $status, 'payment_status' => $paid]);
+        same(1, $clear('DELETE'), "$status / $paid");
+        same(false, str_contains($b('admin_dashboard.php')[1], 'name="clear_all"'), 'no button');
+    }
+    $conn->query("UPDATE bookings SET payment_status = 'Unpaid'");
+    same([1, 1, 0], [$clear(null), $clear('delete'), $clear('DELETE')], 'only cancelled and unpaid');
+});
+test('5 wrong passwords in the profile, however often someone logs in', function () use ($conn, $member) {
+    $login = $member(920, 'guessed');
+    $change = fn(Closure $b, string $old) => $b('profile.php', ['change_password' => 1, 'current_password' => $old, 'new_password' => 'Another1pw', 'confirm_password' => 'Another1pw'], 'profile.php');
+    $works = fn(string $pw) => password_verify($pw, $conn->query('SELECT password FROM users WHERE id = 920')->fetch_row()[0]);
+    for ($i = 0; $i < 4; $i++) {
+        $change($login(), "guess$i");
+    }
+    $b = $login();
+    $b('profile.php', ['update_profile' => 1, 'full_name' => 'G', 'username' => 'guessed', 'email' => 'other@example.test', 'current_password' => 'guess'], 'profile.php');
+    $change($b, 'Correct1pw');
+    same(true, str_contains($b('profile.php')[1], 'Too many attempts'), 'the customer is told');
+    same(true, $works('Correct1pw'), 'nothing changed');
+    $b('profile.php', ['update_profile' => 1, 'full_name' => 'New Name', 'username' => 'guessed', 'email' => 'guessed@example.test'], 'profile.php');
+    same('New Name', $conn->query('SELECT full_name FROM users WHERE id = 920')->fetch_row()[0], 'the name can still be changed');
+    $conn->query('UPDATE login_attempts SET created_at = created_at - INTERVAL 16 MINUTE');
+    $change($b, 'Correct1pw');
+    same(true, $works('Another1pw'), 'after 15 minutes');
+});
+test('too long names and emails get a message, not an error page', function () use ($conn, $member) {
+    $conn->query('DELETE FROM login_attempts');
+    $b = $member(921, 'lengthy')();
+    $long = str_repeat('a', 60) . '@' . str_repeat('b', 60) . '.test';
+    $save = fn(string $name, string $email) => $b('profile.php', ['update_profile' => 1, 'full_name' => $name, 'username' => 'lengthy', 'email' => $email, 'current_password' => 'Correct1pw'], 'profile.php');
+    same('profile.php', $save(str_repeat('é', 101), 'lengthy@example.test')[2], 'name');
+    same(true, str_contains($b('profile.php')[1], 'Full name must be'), 'name message');
+    same('profile.php', $save('L', $long)[2], 'email');
+    same(true, str_contains($b('profile.php')[1], 'Email must be'), 'email message');
+    $save(str_repeat('é', 100), 'lengthy@example.test');
+    same(100, mb_strlen($conn->query('SELECT full_name FROM users WHERE id = 921')->fetch_row()[0]), '100 letters fit');
+    same('login.php', browser()('signup.php', ['username' => 'longmail', 'full_name' => 'L', 'email' => $long, 'password' => 'Correct1pw'], 'login.php')[2], 'signup');
+    same('login.php', browser()('guest_login.php', ['guest_name' => 'Long Mail', 'guest_email' => $long], 'login.php')[2], 'guest');
+});
+test('studio bookings take at most 50 people', function () use ($conn, $member) {
+    $name = $conn->query("SELECT p.name FROM service_packages p JOIN service_sections s ON s.id = p.section_id
+        WHERE s.category = 'studio' AND p.booking_form != 'studio_rental' AND p.is_active = 1 LIMIT 1")->fetch_row()[0];
+    $b = $member(922, 'crowd')();
+    $order = function (string $people) use ($b, $conn, $name): int {
+        $conn->query('DELETE FROM bookings WHERE user_id = 922');
+        $b('process_booking.php', ['agree_nonrefundable' => 1, 'service_name' => $name, 'event_date' => date('Y-m-d', strtotime('+210 days')), 'event_time' => '1:00-2:00 pm', 'phone' => '09171234567',
+            'family_count' => $people, 'shoot_type' => 'S', 'celebrant_name' => 'C', 'celebrant_nickname' => 'N', 'celebrant_birthday' => '2000-01-01', 'theme' => 'T', 'location' => 'L'], 'book.php?service=' . rawurlencode($name));
+        return $conn->query('SELECT id FROM bookings WHERE user_id = 922')->num_rows;
+    };
+    same([1, 1, 0, 0, 0], array_map($order, ['1', '50', '51', '1e3', '999999999999']), 'people');
+});

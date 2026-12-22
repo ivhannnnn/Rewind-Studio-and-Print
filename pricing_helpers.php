@@ -30,6 +30,7 @@ define('REWIND_PRICING_HELPERS_LOADED', true);
 
 /** Default free-pax limit for studio services (not editable here). */
 const PRICING_FREE_PAX_LIMIT = 5;
+const PRICING_MAX_PAX = 50;   // most people in one studio booking
 
 /** Default extra-person rate, used until an admin sets a different one. */
 const PRICING_DEFAULT_EXTRA_PERSON_RATE = 100;

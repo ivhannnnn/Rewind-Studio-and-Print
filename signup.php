@@ -72,7 +72,7 @@ if (isset($_POST['username'], $_POST['full_name'], $_POST['email'], $_POST['pass
         exit();
     }
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
         $_SESSION['signup_error'] = "Please enter a valid email address.";
         header("Location: login.php");
         exit();

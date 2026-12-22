@@ -14,7 +14,14 @@ if (empty($_SESSION['admin_csrf'])) {
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
 }
 
-/* ── Danger: clear all data ───────────────────────────────────────────── */
+/* ── Danger: clear all data ───────────────────────────────────────────────
+   Only for leftovers and test data: never while a booking is still active
+   or has a payment, because there is no undo. */
+$bookings_to_keep = (int) $conn->query("
+    SELECT COUNT(*) FROM bookings
+    WHERE  status IN ('Pending', 'Approved', 'Confirmed')
+    OR     LOWER(TRIM(payment_status)) IN ('paid', 'pending verification')
+")->fetch_row()[0];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clear_all'])) {
 
     /* CSRF check */
@@ -26,6 +33,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clear_all'])) {
 
     /* Rotate token after use */
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
+
+    if ($bookings_to_keep > 0 || ($_POST['confirm_text'] ?? '') !== 'DELETE') {
+        $_SESSION['msg'] = ['type' => 'error', 'text' => $bookings_to_keep > 0
+            ? 'Nothing was deleted: there are bookings that are active or have a payment.'
+            : 'Nothing was deleted. Type DELETE in capital letters to confirm.'];
+        header("Location: admin_dashboard.php");
+        exit();
+    }
 
     $conn->query("DELETE FROM messages");
     $conn->query("DELETE FROM bookings");
@@ -286,16 +301,23 @@ include __DIR__ . "/notify_counts.php";
                         Danger Zone
                     </h2>
                     <p>Permanently deletes <strong>all bookings and messages</strong>. This cannot be undone.</p>
+                    <?php if ($bookings_to_keep > 0): ?>
+                    <p>Turned off now: <?= $bookings_to_keep ?> booking<?= $bookings_to_keep === 1 ? ' is' : 's are' ?> active or paid.</p>
+                    <?php endif; ?>
                 </div>
+                <?php if ($bookings_to_keep === 0): ?>
                 <form method="POST"
                       onsubmit="return confirm('Delete ALL bookings and messages permanently?\n\nThis action cannot be undone.')">
                     <input type="hidden" name="csrf_token"
                            value="<?= htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="text" name="confirm_text" class="danger-confirm" required pattern="DELETE"
+                           placeholder="Type DELETE" title="Type DELETE in capital letters" aria-label="Type DELETE to confirm" autocomplete="off">
                     <button type="submit" name="clear_all" class="btn-danger">
                         <i class="fas fa-trash-can" aria-hidden="true"></i>
                         Clear System Data
                     </button>
                 </form>
+                <?php endif; ?>
             </div>
         </section>
 

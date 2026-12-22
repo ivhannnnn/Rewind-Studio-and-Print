@@ -55,7 +55,7 @@ if (!preg_match('/^[\p{L}\p{M}\s.\'-]+$/u', $name)) {
     exit();
 }
 
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) {
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
     $_SESSION['guest_error'] = "Please enter a valid email address.";
     header("Location: login.php");
     exit();
