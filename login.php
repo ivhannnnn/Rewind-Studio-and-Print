@@ -179,6 +179,7 @@ if ($login_error || $signup_error) {
         .choice-card .choice-text { flex: 1; }
 
         .choice-card .choice-title {
+            display: block;
             font-family: 'Poppins', serif;
             font-size: 1.02rem;
             font-weight: 700;
@@ -186,6 +187,7 @@ if ($login_error || $signup_error) {
         }
 
         .choice-card .choice-desc {
+            display: block;
             font-size: 0.8rem;
             color: #3a3a3a;
             line-height: 1.4;

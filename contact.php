@@ -457,7 +457,7 @@ $faqs = [
         <div class="contact-card">
             <i class="fas fa-clock" aria-hidden="true"></i>
             <h3>Business Hours</h3>
-            <p>Mon – Sat: 8AM – 6PM<br>Sunday: Closed</p>
+            <p>Mon – Sat: 9AM – 5PM<br>Sunday: Closed</p>
         </div>
     </div>
 </section>

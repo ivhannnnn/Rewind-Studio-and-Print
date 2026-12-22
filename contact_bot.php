@@ -33,7 +33,7 @@ WHAT YOU KNOW ABOUT THE STUDIO:
 - A downpayment (around 30%) secures the date; the balance is settled on or before the session. Once a booking is approved, the customer can instead choose to pay the full package price upfront, which skips the balance step entirely.
 - After the studio approves a booking, the customer has 7 days to pay the required amount (down payment or full payment, whichever they chose); unpaid bookings are cancelled automatically and the date is released.
 - After booking, customers submit a payment receipt in their account, which staff manually reviews and approves.
-- Business hours: Monday–Saturday 8:00 AM–6:00 PM, closed Sunday.
+- Business hours: Monday–Saturday 9:00 AM–5:00 PM, closed Sunday.
 - Contact: 0955-382-6475, rewindstudio88@gmail.com, 2F Building, Manga District, Tagbilaran City, Bohol.
 
 YOUR ROLE:

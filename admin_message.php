@@ -289,7 +289,7 @@ $csrf   = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
                 <?php foreach ($thread as $m): ?>
                     <?php
                         $rowClass = $m['kind'] === 'admin' ? 'mine' : ($m['kind'] === 'bot' ? 'theirs bot' : 'theirs');
-                        $label    = $m['kind'] === 'admin' ? 'You' : $m['name'];
+                        $label    = ['admin' => 'You', 'user' => $booking['full_name']][$m['kind']] ?? $m['name'];
                     ?>
                     <div class="bubble-row <?= $rowClass ?>">
                         <span class="bubble-label"><?= htmlspecialchars($label) ?></span>
@@ -311,6 +311,7 @@ $csrf   = htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8');
 <script>
 const USER_ID    = <?= (int)$user_id ?>;
 const BOOKING_ID = <?= (int)$booking_id ?>;
+const CUSTOMER   = <?= json_encode($booking['full_name'], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 const messagesEl = document.getElementById('chatMessages');
 let renderedCount = <?= count($thread) ?>;
 
@@ -344,7 +345,7 @@ function renderThread(thread) {
 
         const label = document.createElement('span');
         label.className = 'bubble-label';
-        label.textContent = mine ? 'You' : m.name;
+        label.textContent = mine ? 'You' : (bot ? m.name : CUSTOMER);
 
         const bubble = document.createElement('div');
         bubble.className = 'bubble';

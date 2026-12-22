@@ -18,8 +18,8 @@
     --gold: #8a8d91;
     --gold-light: #c8cacd;
     --gold-dim: rgba(138,141,145,0.28);
-    --glass-bg:   rgba(255,255,255,0.07);
-    --glass-bg2:  rgba(255,255,255,0.11);
+    --glass-bg:   rgba(255,255,255,0.6);
+    --glass-bg2:  rgba(255,255,255,0.7);
     --glass-bdr:  rgba(255,255,255,0.15);
     --gold-bdr: rgba(138,141,145,0.45);
     --white:      #ffffff;
@@ -168,7 +168,7 @@ main {
     flex: 1;
     display: flex;
     justify-content: center;
-    align-items: flex-start;
+    align-items: stretch;
     padding: 80px 24px 100px;
 }
 
@@ -180,6 +180,7 @@ main {
     position: relative;
     width: 100%;
     max-width: 560px;
+    margin: 0 auto;
 
     padding: 44px 40px 48px;
     border-radius: var(--radius-lg);

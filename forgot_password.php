@@ -42,7 +42,7 @@ unset($_SESSION['fp_old_email']);
             --gold-light: #c8cacd;
             --gold-dim: rgba(138,141,145,0.28);
             --gold-bdr: rgba(138,141,145,0.45);
-            --glass-bg:   rgba(255,255,255,0.07);
+            --glass-bg:   rgba(255,255,255,0.6);
             --glass-bdr:  rgba(255,255,255,0.13);
             --white:      #ffffff;
             --off-white:  rgba(255,255,255,0.88);
@@ -79,10 +79,9 @@ unset($_SESSION['fp_old_email']);
             position: relative;
             z-index: 1;
             width: 100%;
-            max-width: 440px;
+            max-width: 470px;
             display: flex;
             flex-direction: column;
-            animation: fadeUp 0.42s ease both;
         }
 
         @keyframes fadeUp {
@@ -92,14 +91,9 @@ unset($_SESSION['fp_old_email']);
 
         /* ── Card ─────────────────────────────────────────────────────────── */
         .fp-card {
-            background: #ffffff;
-            backdrop-filter: var(--blur);
-            -webkit-backdrop-filter: var(--blur);
-            border: 1px solid #000000;
-            border-top: 2px solid #000000;
-            border-radius: var(--radius-lg);
-            padding: 44px 40px 40px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            padding: 42px 38px 36px;
+            /* On the wrapper, this would switch off the card's background blur */
+            animation: fadeUp 0.42s ease both;
         }
 
         /* ── Brand ────────────────────────────────────────────────────────── */
@@ -203,7 +197,7 @@ unset($_SESSION['fp_old_email']);
         .step-line {
             flex: 1;
             height: 1px;
-            background: #ffffff;
+            background: rgba(0,0,0,0.35);
             margin: 0 8px;
             margin-bottom: 20px; /* align with circles */
         }
@@ -388,8 +382,8 @@ unset($_SESSION['fp_old_email']);
         <!-- Brand -->
         <div class="brand">
             <div class="brand-logo-wrap">
-                <?php if (file_exists('logo.png')): ?>
-                    <img src="logo.png" alt="Rewind Studio">
+                <?php if (file_exists('logo.jpg')): ?>
+                    <img src="logo.jpg" alt="Rewind Studio">
                 <?php else: ?>
                     <i class="fa-solid fa-film" aria-hidden="true"></i>
                 <?php endif; ?>

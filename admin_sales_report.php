@@ -363,13 +363,9 @@ $to_label   = date('M j, Y', strtotime($period_end));
         overflow-wrap: break-word;
     }
     @media (max-width: 480px) {
-        .cal-shell { padding: 14px 8px; }
-        .cal-weekdays, .cal-grid { gap: 4px; }
-        .cal-weekdays span { font-size: 0.58rem; letter-spacing: 0.02em; }
-        .cal-cell { min-height: 56px; padding: 5px 4px; gap: 2px; }
-        .cal-day-num { font-size: 0.68rem; }
-        .cal-amount { font-size: 0.58rem; }
-        .cal-booking-count { font-size: 0.5rem; }
+        /* Amounts don't fit in a seventh of a phone, so the month scrolls sideways */
+        .cal-shell { padding: 14px; overflow-x: auto; }
+        .cal-weekdays, .cal-grid { gap: 6px; min-width: 760px; }
     }
     /* ═══ Table ═══ */
     .table-shell {
