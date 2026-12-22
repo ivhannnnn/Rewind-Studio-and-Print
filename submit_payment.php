@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include "db.php";
+require_once __DIR__ . '/customer_session.php';
 require_once __DIR__ . '/downpayment_helpers.php';
 
 if (!isset($_SESSION['user'])) {
@@ -50,6 +51,9 @@ $stmt->bind_param("ii", $booking_id, $user_id);
 $stmt->execute();
 if (!$stmt->get_result()->fetch_assoc()) {
     die("Booking not found or not yet approved by admin.");
+}
+if (!in_array(strtolower(trim($dlRow['payment_status'] ?? '')), ['', 'unpaid'], true)) {
+    die("We already have a receipt for this booking. Please check your booking status.");
 }
 
 // ── Handle receipt upload ────────────────────────────────────────────────────
@@ -126,14 +130,18 @@ $upd = $conn->prepare("
         receipt_image    = ?,
         reference_number = ?
     WHERE id = ? AND user_id = ?
+      AND LOWER(status) = 'approved'
+      AND (payment_status IS NULL OR LOWER(TRIM(payment_status)) IN ('', 'unpaid'))
 ");
 $upd->bind_param("ssii", $receipt_path, $reference, $booking_id, $user_id);
 
-if ($upd->execute()) {
+$upd->execute();
+
+if ($upd->affected_rows > 0) {
     header("Location: success.php?booking_id=" . $booking_id);
     exit();
 } else {
     @unlink($dest);
-    die("Database error: " . $conn->error);
+    die("We could not record this receipt. It may already be submitted, so please check your booking status.");
 }
 ?>

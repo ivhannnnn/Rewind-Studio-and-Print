@@ -15,6 +15,7 @@ if (!empty($_SESSION['admin']['id'])) {
 }
 
 include 'db.php';  // provides $conn (mysqli)
+require_once __DIR__ . '/login_limits.php';
 
 // ── CSRF token ─────────────────────────────────────────────────────────────
 if (empty($_SESSION['csrf_token'])) {
@@ -68,6 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
     } elseif (!$registration_configured) {
         $error = 'Admin registration is currently disabled. Contact the site owner.';
 
+    // The session count above is lost when cookies are cleared; this one is not.
+    } elseif (login_blocked($conn, $limits = login_limits('invite', ''))) {
+        $error = LOGIN_LIMIT_MESSAGE;
+
     } elseif (
         empty($_POST['invite_code']) ||
         !hash_equals(ADMIN_REGISTRATION_CODE, (string) $_POST['invite_code'])
@@ -75,6 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
         // Count wrong invite-code submissions toward the same IP throttle
         // so this can't be brute-forced by hammering the form.
         $reg_throttle['count']++;
+        login_attempt_add($conn, $limits);
         $error = 'Invalid invite code.';
 
     } else {

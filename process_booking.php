@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/customer_session.php';
 require_once __DIR__ . '/downpayment_helpers.php';
 require_once __DIR__ . '/pricing_helpers.php';
 
@@ -57,6 +58,7 @@ if (!isset($_SESSION['user'])) {
         'full_name' => $guest_name,
         'email'     => $guest_email,
         'is_guest'  => true,
+        'key'       => customer_session_key($conn, (int) $new_user_id),
     ];
     unset($_SESSION['guest'], $_SESSION['guest_name'], $_SESSION['guest_email']);
 }
@@ -105,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     }
 
     $service_name = trim($_POST['service_name'] ?? '');
-    $event_date   = $_POST['event_date'] ?? '';
+    $event_date   = (string) ($_POST['event_date'] ?? '');
     $event_time   = trim($_POST['event_time'] ?? '');
     $phone        = trim($_POST['phone'] ?? '');
     $notes        = trim($_POST['notes'] ?? '');
@@ -240,6 +242,18 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     }
 
     // ================= VALIDATE DATE =================
+
+    // Only the exact YYYY-MM-DD form can be compared as text below.
+    $parsed_date = DateTime::createFromFormat('Y-m-d', $event_date);
+    if (!$parsed_date || $parsed_date->format('Y-m-d') !== $event_date || $event_date > date('Y-m-d', strtotime('+2 years'))) {
+
+        $_SESSION['booking_error'] =
+            "❌ Please choose a valid date within the next 2 years.";
+
+        header("Location: book.php?service=" . urlencode($service_name));
+        exit();
+
+    }
 
     if ($event_date < date("Y-m-d")) {
 

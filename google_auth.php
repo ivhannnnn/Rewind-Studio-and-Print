@@ -38,6 +38,7 @@ require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/auth_redirect.php';
 
 require_once 'db.php';          // provides $conn (mysqli)
+require_once __DIR__ . '/customer_session.php';
 
 const GOOGLE_LOGIN_SUCCESS_URL = 'index.php';
 const GOOGLE_AUTH_URL     = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -202,7 +203,7 @@ try {
 
     // 1. Look up by google_id
     $stmt = $conn->prepare(
-        "SELECT id, full_name, username, email
+        "SELECT *
          FROM users
          WHERE google_id = ?
          LIMIT 1"
@@ -215,7 +216,7 @@ try {
     // 2. Fall back to email match (link existing account)
     if (!$user) {
         $stmt = $conn->prepare(
-            "SELECT id, full_name, username, email
+            "SELECT *
              FROM users
              WHERE email = ?
              LIMIT 1"
@@ -226,15 +227,20 @@ try {
         $stmt->close();
 
         if ($user) {
-            // Link google_id to the existing account
+            // Link google_id to the existing account. Google has just proved
+            // who owns this email; whoever made the account never did, so the
+            // old password (and reset links) must stop working.
             $upd = $conn->prepare(
                 "UPDATE users
-                 SET google_id = ?
+                 SET google_id = ?, password = NULL
                  WHERE id = ?"
             );
             $upd->bind_param('si', $google_id, $user['id']);
             $upd->execute();
             $upd->close();
+            $del = $conn->prepare('DELETE FROM forgot_password WHERE user_id = ?');
+            $del->bind_param('i', $user['id']);
+            $del->execute();
         }
     }
 
@@ -281,6 +287,10 @@ try {
         ];
     }
 
+    if (!empty($user['is_archived'])) {
+        abort('This account is closed. Please contact us if you need it back.');
+    }
+
     /* ── 2g. Start authenticated session ────────────────────────────────── */
     session_regenerate_id(true);   // prevent session fixation
 
@@ -291,6 +301,7 @@ try {
         'username'  => $user['username'],
         'email'     => $user['email'],
         'auth'      => 'google',
+        'key'       => customer_session_key($conn, (int) $user['id']),
     ];
     $_SESSION['login_time'] = time();
 

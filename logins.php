@@ -30,6 +30,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/auth_redirect.php';
 include("db.php");
+require_once __DIR__ . '/customer_session.php';
 require_once __DIR__ . '/login_limits.php';
 
 // ── Standard username/password login ──────────────────────────────────────────
@@ -37,8 +38,8 @@ if (!empty($_POST['username']) && !empty($_POST['password'])) {
     $username = trim($_POST['username']);
     $password = $_POST['password'];
 
-    $stmt = $conn->prepare("SELECT * FROM users WHERE email = ? OR username = ?");
-    $stmt->bind_param("ss", $username, $username);
+    $stmt = $conn->prepare("SELECT * FROM users WHERE email = ? OR username = ? ORDER BY email = ? DESC LIMIT 1");
+    $stmt->bind_param("sss", $username, $username, $username);   // an email always means its owner
     $stmt->execute();
     $result = $stmt->get_result();
 
@@ -52,11 +53,18 @@ if (!empty($_POST['username']) && !empty($_POST['password'])) {
     } else {
         if ($row && password_verify($password, $row['password'] ?? '')) {
             login_attempts_clear($conn, $limits);
+            if (!empty($row['is_archived'])) {
+                $_SESSION['login_error'] = "This account is closed. Please contact us if you need it back.";
+                header("Location: login.php");
+                exit();
+            }
             session_regenerate_id(true); // prevent session fixation
+            unset($_SESSION['login_error']);
             $_SESSION['user'] = [
                 'id'        => $row['id'],
                 'full_name' => $row['full_name'],
                 'email'     => $row['email'],
+                'key'       => customer_session_key($conn, (int) $row['id']),
             ];
             $_SESSION['login_success'] = "Welcome back, " . htmlspecialchars($row['full_name']) . "!";
             // If they were bounced here from a service they wanted to book,

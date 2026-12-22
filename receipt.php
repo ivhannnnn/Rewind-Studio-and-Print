@@ -13,13 +13,15 @@ $types = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', '
 $path  = '';
 if ($isAdmin || $userId > 0) {
     require __DIR__ . '/db.php';
+    require_once __DIR__ . '/customer_session.php';
+    $userId = (int) ($_SESSION['user']['id'] ?? 0);
     $column = ($_GET['type'] ?? '') === 'balance' ? 'balance_receipt_image' : 'receipt_image';
     $stmt = $conn->prepare("SELECT $column, user_id FROM bookings WHERE id = ?");
     $id = (int) ($_GET['booking_id'] ?? 0);
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
-    if ($row && ($isAdmin || (int) $row['user_id'] === $userId)) {
+    if ($row && ($isAdmin || ($userId > 0 && (int) $row['user_id'] === $userId))) {
         $path = (string) $row[$column];
     }
 }

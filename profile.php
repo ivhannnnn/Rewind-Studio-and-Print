@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/customer_session.php';
 
 if (!isset($_SESSION['user'])) {
     header("Location: login.php");
@@ -36,10 +37,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $errors = [];
 
+        $stmt = $conn->prepare("SELECT username, email, password, google_id FROM users WHERE id = ?");
+        $stmt->bind_param("i", $user_id);
+        $stmt->execute();
+        $old = $stmt->get_result()->fetch_assoc();
+        $email_changed = strcasecmp($email, (string) $old['email']) !== 0;
+        $unlink_google = $email_changed && !empty($old['google_id']);
+
         if ($full_name === '') $errors[] = "Full name is required.";
         if ($username === '')  $errors[] = "Username is required.";
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = "Please enter a valid email address.";
+        }
+
+        // Same rule as signup.php. Without it, someone could take another
+        // person's email as their username and block that person's login.
+        if ($username !== '' && $username !== $old['username'] && !preg_match('/^[a-zA-Z0-9_]{3,30}$/', $username)) {
+            $errors[] = "Username must be 3–30 characters and contain only letters, numbers, or underscores.";
+        }
+        if ($unlink_google && empty($old['password'])) {
+            $errors[] = "Please set a password first. Google login stops working for this account when its email changes.";
         }
 
         if (empty($errors)) {
@@ -57,11 +74,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $update->bind_param("sssi", $full_name, $username, $email, $user_id);
 
             if ($update->execute()) {
+                if ($email_changed) {
+                    // Google and reset links proved the old email, not this one
+                    foreach (["UPDATE users SET google_id = NULL WHERE id = ?", "DELETE FROM forgot_password WHERE user_id = ?"] as $sql) {
+                        $stmt = $conn->prepare($sql);
+                        $stmt->bind_param("i", $user_id);
+                        $stmt->execute();
+                    }
+                    $_SESSION['user']['key'] = customer_session_key($conn, $user_id);
+                }
                 // Keep session data in sync
                 $_SESSION['user']['full_name'] = $full_name;
                 $_SESSION['user']['email']     = $email;
 
-                $_SESSION['msg'] = ['type' => 'success', 'text' => 'Your profile has been updated.'];
+                $_SESSION['msg'] = ['type' => 'success', 'text' => 'Your profile has been updated.'
+                    . ($unlink_google ? ' Google login was removed because the email changed, so please log in with your password.' : '')];
             } else {
                 $_SESSION['msg'] = ['type' => 'error', 'text' => 'Something went wrong. Please try again.'];
             }
@@ -106,6 +133,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($update->execute()) {
                 $_SESSION['csrf_token'] = bin2hex(random_bytes(32)); // rotate after sensitive action
+                $_SESSION['user']['key'] = customer_session_key($conn, $user_id); // other browsers are logged out
                 $_SESSION['msg'] = ['type' => 'success', 'text' => 'Your password has been changed.'];
             } else {
                 $_SESSION['msg'] = ['type' => 'error', 'text' => 'Something went wrong. Please try again.'];

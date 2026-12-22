@@ -9,7 +9,13 @@
 require_once __DIR__ . '/session_boot.php';
 require_once __DIR__ . '/config.php';
 include("db.php");
+require_once __DIR__ . '/customer_session.php';
 require_once __DIR__ . '/contact_cookie_helpers.php';
+require_once __DIR__ . '/login_limits.php';
+
+// Every message sends an email and uses the AI limit, so count them in the
+// database too: the session count is lost when cookies are cleared.
+$contact_limits = ['contact|ip|' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown') => 10];
 
 // Safety net: create the replies table on the fly if the migration hasn't
 // been run yet, so this page never hard-fails because of a missing table.
@@ -109,6 +115,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'custo
     } elseif ($replyText === '' || mb_strlen($replyText) > 5000) {
         $_SESSION['contact_flash']      = "Please enter a reply (max 5000 characters).";
         $_SESSION['contact_flash_type'] = 'error';
+    } elseif (login_blocked($conn, $contact_limits)) {
+        $_SESSION['contact_flash']      = LOGIN_LIMIT_MESSAGE;
+        $_SESSION['contact_flash_type'] = 'error';
     } else {
         $stmt = $conn->prepare("SELECT * FROM contact_messages WHERE id=?");
         $stmt->bind_param("i", $contactId);
@@ -119,6 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'custo
             $_SESSION['contact_flash']      = "We couldn't find that message.";
             $_SESSION['contact_flash_type'] = 'error';
         } else {
+            login_attempt_add($conn, $contact_limits);
             $custName = $origRow['name'];
             $insert = $conn->prepare(
                 "INSERT INTO contact_message_replies (contact_message_id, reply_text, replied_by, sender)
@@ -134,9 +144,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'custo
 
             // Best-effort notification to the studio
             require_once __DIR__ . '/mail_helpers.php';
+            $safeName  = htmlspecialchars($custName, ENT_QUOTES, 'UTF-8');
             $safeReply = nl2br(htmlspecialchars($replyText, ENT_QUOTES, 'UTF-8'));
             $htmlBody = "
-                <p><strong>{$custName}</strong> replied to their customer service message (\"" . htmlspecialchars($origRow['subject'], ENT_QUOTES, 'UTF-8') . "\"):</p>
+                <p><strong>{$safeName}</strong> replied to their customer service message (\"" . htmlspecialchars($origRow['subject'], ENT_QUOTES, 'UTF-8') . "\"):</p>
                 <p>{$safeReply}</p>
             ";
             $altBody = "{$custName} replied:\n\n{$replyText}";
@@ -212,6 +223,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($_POST['website'])) {
         $errors[] = "Submission blocked.";
     }
+    if (!$errors && login_blocked($conn, $contact_limits)) {
+        $errors[] = LOGIN_LIMIT_MESSAGE;
+    }
 
     if (!$contact_locked) {
         $contact_throttle['count']++;
@@ -225,6 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
+    login_attempt_add($conn, $contact_limits);
     $submitterUserId = $loggedInNow ? (int) $_SESSION['user']['id'] : null;
 
     $stmt = $conn->prepare(
@@ -237,13 +252,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ── Remember this message so we can show the customer the admin's reply
     //    later, right here on the site (no login required for this form) ──
-    $myIdList = rsp_verify_contact_ids($_COOKIE['rsp_contact_ids'] ?? null);
-    array_unshift($myIdList, $contactId);
-    $myIdList = array_slice(array_unique($myIdList), 0, 15); // keep it small
-    rsp_set_contact_cookie($myIdList);
-    // Update the in-memory copy too (signed form) so it's usable if this
-    // same request reads $_COOKIE['rsp_contact_ids'] again later.
-    $_COOKIE['rsp_contact_ids'] = rsp_sign_contact_ids($myIdList);
+    //    Logged-in customers find theirs by account, so nothing is left behind
+    //    on a shared computer.
+    if (!$loggedInNow) {
+        $myIdList = rsp_verify_contact_ids($_COOKIE['rsp_contact_ids'] ?? null);
+        array_unshift($myIdList, $contactId);
+        $myIdList = array_slice(array_unique($myIdList), 0, 15); // keep it small
+        rsp_set_contact_cookie($myIdList);
+        // Update the in-memory copy too (signed form) so it's usable if this
+        // same request reads $_COOKIE['rsp_contact_ids'] again later.
+        $_COOKIE['rsp_contact_ids'] = rsp_sign_contact_ids($myIdList);
+    }
 
     // ── Email notification to the studio (best-effort; DB row is already saved) ──
     require_once __DIR__ . '/mail_helpers.php';

@@ -10,6 +10,7 @@
 require_once __DIR__ . '/session_boot.php';
 session_write_close(); // read-only here — release the lock immediately so we never block/queue behind another request on the same session
 include("db.php");
+require_once __DIR__ . '/customer_session.php';
 include(__DIR__ . "/message_helpers.php");
 ensure_message_tables($conn);
 
