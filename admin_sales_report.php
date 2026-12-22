@@ -228,7 +228,7 @@ $to_label   = date('M j, Y', strtotime($period_end));
         flex-wrap: wrap;
         gap: 16px;
         align-items: flex-end;
-        background: rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.35);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
         border: 1px solid rgba(255, 255, 255, 0.6);
@@ -292,7 +292,7 @@ $to_label   = date('M j, Y', strtotime($period_end));
     .trend-flat { color: #000000;   background: #ffffff; border: 1px solid #000000; }
     /* ═══ Calendar ═══ */
     .cal-shell {
-        background: rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.35);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
         border: 1px solid rgba(255, 255, 255, 0.6);
@@ -369,7 +369,7 @@ $to_label   = date('M j, Y', strtotime($period_end));
     }
     /* ═══ Table ═══ */
     .table-shell {
-        background: rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.35);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
         border: 1px solid rgba(255, 255, 255, 0.6);

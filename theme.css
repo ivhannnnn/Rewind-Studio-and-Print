@@ -36,7 +36,7 @@
   --info: #2563eb;
   --info-bg: #eaf1fd;
 
-  --glass-bg: rgba(255,255,255,0.6);
+  --glass-bg: rgba(255,255,255,0.35);
   --glass-bg-strong: rgba(255, 255, 255, 0.75);
   --glass-border: rgba(10, 10, 10, 0.12);
   --glass-blur: blur(26px);
@@ -248,7 +248,7 @@ a:hover { text-decoration-color: var(--accent); color: var(--accent-dark); }
 /* Sign-in style pages (forgot / reset password, admin login): the same card
    as login.php. */
 .login-card, .fp-card, .box {
-  background: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.35);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid #000000;
@@ -560,7 +560,7 @@ hr, .divider {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: var(--glass-bg-strong);
+  background: rgba(255, 255, 255, 0.45);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-right: 1px solid var(--glass-border);
@@ -612,6 +612,11 @@ hr, .divider {
 }
 
 .sidebar nav {
+  /* not the top-menu look that every other nav gets */
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -811,6 +816,7 @@ hr, .divider {
     width: 260px;
   }
   .sidebar.open {
+    background: rgba(255, 255, 255, 0.8);   /* it covers the page here */
     transform: translateX(0);
     box-shadow: var(--shadow-lg);
   }

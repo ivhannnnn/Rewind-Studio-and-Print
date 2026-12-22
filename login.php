@@ -58,8 +58,8 @@ if ($login_error || $signup_error) {
             --gold-light: #c8cacd;
             --gold-dim: rgba(138,141,145,0.28);
             --gold-bdr: rgba(138,141,145,0.45);
-            --glass-bg:   rgba(255,255,255,0.6);
-            --glass-bg2:  rgba(255,255,255,0.7);
+            --glass-bg:   rgba(255,255,255,0.35);
+            --glass-bg2:  rgba(255,255,255,0.45);
             --glass-bdr:  rgba(255,255,255,0.13);
             --white:      #ffffff;
             --off-white:  rgba(255,255,255,0.88);

@@ -100,7 +100,7 @@ $balance = $package_price - $down_payment;
             width: 460px;
             margin: 60px auto;
             padding: 32px;
-            background: rgba(255, 255, 255, 0.55);
+            background: rgba(255, 255, 255, 0.35);
             backdrop-filter: blur(22px);
             -webkit-backdrop-filter: blur(22px);
             border: 1px solid #000000;

@@ -30,8 +30,8 @@
     --gold: #8a8d91;
     --gold-light: #c8cacd;
     --gold-dim: rgba(138,141,145,0.28);
-    --glass-bg:   rgba(255,255,255,0.6);
-    --glass-bg2:  rgba(255,255,255,0.7);
+    --glass-bg:   rgba(255,255,255,0.35);
+    --glass-bg2:  rgba(255,255,255,0.45);
     --glass-bdr:  rgba(255,255,255,0.15);
     --gold-bdr: rgba(138,141,145,0.45);
     --white:      #ffffff;
@@ -580,7 +580,7 @@ nav[aria-label="Main navigation"] a.active::after {
 .footer {
     margin-top: 80px;
     padding: 60px 60px 0;
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border-top: 1px solid #000000;

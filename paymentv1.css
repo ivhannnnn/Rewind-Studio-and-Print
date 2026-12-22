@@ -18,8 +18,8 @@
     --blue-dark: #5c5f63;
     --blue-dim:   rgba(138,141,145,0.18);
     --blue-bdr:   rgba(138,141,145,0.35);
-    --glass-bg:   rgba(255,255,255,0.6);
-    --glass-bg2:  rgba(255,255,255,0.7);
+    --glass-bg:   rgba(255,255,255,0.35);
+    --glass-bg2:  rgba(255,255,255,0.45);
     --glass-bdr:  rgba(255, 255, 255, 0.13);
     --white:      #ffffff;
     --off-white:  rgba(255, 255, 255, 0.88);
@@ -62,7 +62,7 @@ a { text-decoration: none; color: #000000; }
     width: 100%;
     max-width: 480px;
     padding: 36px 38px;
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;
@@ -296,7 +296,7 @@ button:active,
     width: 100%;
     max-width: 480px;
     padding: 48px 38px;
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.35);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid #000000;

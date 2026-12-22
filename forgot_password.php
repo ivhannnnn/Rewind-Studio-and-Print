@@ -42,7 +42,7 @@ unset($_SESSION['fp_old_email']);
             --gold-light: #c8cacd;
             --gold-dim: rgba(138,141,145,0.28);
             --gold-bdr: rgba(138,141,145,0.45);
-            --glass-bg:   rgba(255,255,255,0.6);
+            --glass-bg:   rgba(255,255,255,0.35);
             --glass-bdr:  rgba(255,255,255,0.13);
             --white:      #ffffff;
             --off-white:  rgba(255,255,255,0.88);
