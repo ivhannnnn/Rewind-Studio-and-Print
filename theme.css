@@ -431,6 +431,7 @@ hr, .divider {
   background: linear-gradient(120deg, var(--accent), transparent 35%, transparent 65%, var(--accent-2));
   background-size: 300% 300%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   opacity: 0.55;
@@ -826,4 +827,78 @@ hr, .divider {
 }
 @media (max-width: 480px) {
   .admin-chip span { display: none; }
+}
+
+/* ---------- Side menu: icons only, slides open on hover ----------
+   Only on computers with a mouse. Phones keep the menu button, and touch
+   tablets keep the full menu, because they cannot hover.
+   The open menu lies over the page, so the page itself never moves. */
+@media screen and (min-width: 769px) and (hover: hover) and (pointer: fine) {
+  .main { margin-left: 88px; }
+  /* same idea as the 260px rule near the top, for the narrow menu */
+  body:has(.sidebar[aria-label="Account navigation"])::before { right: -88px; }
+
+  .sidebar {
+    padding-left: 14px;
+    padding-right: 14px;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    background: rgba(255, 255, 255, 0.72);   /* open: text must stay readable over the page */
+    box-shadow: 10px 0 36px rgba(10, 10, 10, 0.16);
+    transition: width 0.3s var(--ease-out) 0.06s, background 0.3s var(--ease-out) 0.06s,
+                box-shadow 0.3s var(--ease-out) 0.06s;
+  }
+  .sidebar .brand {
+    padding-left: 6px;
+    padding-right: 6px;
+    transition: background 0.3s var(--ease-out), border-color 0.3s var(--ease-out);
+  }
+  .sidebar .brand img {
+    max-width: none;                          /* stay round in the narrow menu */
+    margin-left: calc(50% - 30px);
+    margin-right: 0;
+    transition: transform 0.3s var(--ease-out);
+  }
+  .sidebar nav a .badge { margin-top: -4px; margin-bottom: -4px; }   /* same row height, open or closed */
+  .sidebar .brand h2,
+  .sidebar .brand span,
+  .sidebar nav a > span:not(.badge) {
+    white-space: nowrap;   /* one line, so nothing moves up or down while sliding */
+    transition: opacity 0.2s var(--ease-out) 0.1s;
+  }
+  .sidebar .brand span { letter-spacing: 0.05em; }
+
+  /* closed: the mouse is not on it, and the keyboard is not in it */
+  .sidebar:not(:hover):not(:has(:focus-visible)) {
+    width: 88px;
+    scrollbar-width: none;
+    background: rgba(255, 255, 255, 0.45);
+    box-shadow: 6px 0 28px rgba(10, 10, 10, 0.05);
+    transition-delay: 0.18s;   /* a short wait, so a small slip does not close it */
+  }
+  .sidebar:not(:hover):not(:has(:focus-visible)) .brand {
+    background: transparent;
+    border-color: transparent;
+    overflow: hidden;
+  }
+  .sidebar:not(:hover):not(:has(:focus-visible)) .brand img { transform: scale(0.78); }
+  .sidebar:not(:hover):not(:has(:focus-visible)) .brand h2,
+  .sidebar:not(:hover):not(:has(:focus-visible)) .brand span,
+  .sidebar:not(:hover):not(:has(:focus-visible)) nav a > span:not(.badge) {
+    opacity: 0;
+  }
+  /* the unread number sits on the corner of the icon */
+  .sidebar:not(:hover):not(:has(:focus-visible)) nav a .badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 0.6rem;
+    line-height: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .sidebar * { transition: none !important; }
 }

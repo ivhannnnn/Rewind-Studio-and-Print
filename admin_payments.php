@@ -354,33 +354,33 @@ $initials = function (string $name): string {
             <span>Admin Panel</span>
         </div>
         <nav>
-            <a href="admin_dashboard.php"><i class="fas fa-chart-line"></i> Dashboard</a>
+            <a href="admin_dashboard.php"><i class="fas fa-chart-line" aria-hidden="true"></i> <span>Dashboard</span></a>
             <a href="admin_bookings.php">
-                <i class="fas fa-calendar-check"></i> Bookings
+                <i class="fas fa-calendar-check" aria-hidden="true"></i> <span>Bookings</span>
                 <span class="badge" data-badge="pending_bookings"<?= $pending_bookings > 0 ? '' : ' hidden' ?>><?= $pending_bookings ?></span>
             </a>
             <a href="admin_payments.php" class="active">
-                <i class="fas fa-credit-card"></i> Payments
+                <i class="fas fa-credit-card" aria-hidden="true"></i> <span>Payments</span>
                 <span class="badge" data-badge="pending_payments"<?= $pending_payments > 0 ? '' : ' hidden' ?>><?= $pending_payments ?></span>
             </a>
             <a href="admin_messages.php">
-                <i class="fas fa-envelope"></i> Messages
+                <i class="fas fa-envelope" aria-hidden="true"></i> <span>Messages</span>
                 <span class="badge" data-badge="unread_messages"<?= $unread_messages > 0 ? '' : ' hidden' ?>><?= $unread_messages ?></span>
             </a>
             <a href="admin_users.php">
-                <i class="fas fa-users"></i> Users
+                <i class="fas fa-users" aria-hidden="true"></i> <span>Users</span>
                 <span class="badge" data-badge="new_users_count"<?= $new_users_count > 0 ? '' : ' hidden' ?>><?= $new_users_count ?></span>
             </a>
-            <a href="admin_sales_report.php"><i class="fas fa-chart-pie"></i> Sales Report</a>
-            <a href="admin_pricing.php"><i class="fas fa-tags"></i> Pricing</a>
+            <a href="admin_sales_report.php"><i class="fas fa-chart-pie" aria-hidden="true"></i> <span>Sales Report</span></a>
+            <a href="admin_pricing.php"><i class="fas fa-tags" aria-hidden="true"></i> <span>Pricing</span></a>
             <a href="admin_services.php">
                 <i class="fas fa-box-open" aria-hidden="true"></i><span>Services</span>
             </a>
             <a href="admin_contact_messages.php">
-                <i class="fas fa-headset"></i> Customer Service
+                <i class="fas fa-headset" aria-hidden="true"></i> <span>Customer Service</span>
                 <span class="badge" data-badge="new_contact_count"<?= $new_contact_count > 0 ? '' : ' hidden' ?>><?= $new_contact_count ?></span>
             </a>
-            <a href="logout.php" class="nav-logout"><i class="fas fa-right-from-bracket"></i> Log Out</a>
+            <a href="logout.php" class="nav-logout"><i class="fas fa-right-from-bracket" aria-hidden="true"></i> <span>Log Out</span></a>
         </nav>
     </aside>
     <!-- ═══ MAIN ═════════════════════════════════════════════════════════ -->
