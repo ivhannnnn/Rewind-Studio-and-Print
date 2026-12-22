@@ -1,0 +1,111 @@
+name: Pipeline
+
+# lint + tests -> build -> staging -> approval -> production
+#                       -> InfinityFree, until Hostinger production is on
+# Setup and day-to-day use: deploy/README.md
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and test (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.5']
+    services:
+      db:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ci
+          MARIADB_DATABASE: rewind_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, gd, curl
+          coverage: none
+      - name: Lint
+        run: |
+          git ls-files -z '*.php' | xargs -0 -n1 -P4 php -l > /dev/null
+          for script in deploy/*.sh tests/*.sh; do bash -n "$script"; done
+      - name: Unit tests
+        run: php tests/unit.php
+      - name: Integration tests
+        run: tests/integration.sh
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USER: root
+          DB_PASS: ci
+          DB_NAME: rewind_test
+
+  build:
+    name: Build
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: deploy/build.sh release.tgz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release.tgz
+          if-no-files-found: error
+          retention-days: 30
+
+  # The current live host. Stops by itself once Hostinger production is on.
+  infinityfree:
+    name: InfinityFree
+    needs: build
+    if: github.event_name == 'push' && vars.PRODUCTION_ENABLED != 'true'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+
+  staging:
+    name: Staging
+    needs: build
+    if: github.event_name == 'push' && vars.STAGING_ENABLED == 'true'
+    uses: ./.github/workflows/deploy-hostinger.yml
+    with:
+      environment: staging
+    secrets: inherit
+
+  # Without a required reviewer GitHub would deploy straight to production, so
+  # stop here if that rule is missing.
+  approval-rule:
+    name: Check that production needs approval
+    needs: staging
+    if: vars.PRODUCTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')
+          if [ "$rules" -eq 0 ]; then
+            echo "::error::Add a required reviewer to the production environment (Settings > Environments)."
+            exit 1
+          fi
+
+  production:
+    name: Production
+    needs: approval-rule
+    uses: ./.github/workflows/deploy-hostinger.yml
+    with:
+      environment: production
+    secrets: inherit

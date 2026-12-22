@@ -1,0 +1,72 @@
+name: Deploy to Hostinger
+
+# Called by pipeline.yml. Migrates the database, then releases the files, over
+# SSH. Works the same on Hostinger shared hosting and on a VPS.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Migrate and deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.SITE_URL }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_PORT: ${{ vars.SSH_PORT }}
+      SSH_USER: ${{ vars.SSH_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      REMOTE_DIR: rewind-releases/${{ inputs.environment }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+        run: |
+          for name in SSH_HOST SSH_PORT SSH_USER DEPLOY_PATH SITE_URL SSH_KNOWN_HOSTS SSH_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set for this environment. See deploy/README.md."
+              exit 1
+            fi
+          done
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CONFIG
+          Host target
+            HostName $SSH_HOST
+            Port $SSH_PORT
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          CONFIG
+
+      - name: Upload package
+        run: ssh target "mkdir -p '$REMOTE_DIR' && tar -xzf - -C '$REMOTE_DIR'" < release.tgz
+
+      - name: Migrate database
+        run: ssh target "php '$REMOTE_DIR/deploy/migrate.php' '--app=$DEPLOY_PATH'"
+
+      - name: Release files
+        run: ssh target "bash '$REMOTE_DIR/deploy/release.sh' '$DEPLOY_PATH'"
+
+      - name: Check the site responds
+        run: curl -fsS -o /dev/null --retry 5 --retry-delay 3 --retry-all-errors "$SITE_URL/index.php"
