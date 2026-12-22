@@ -274,38 +274,4 @@ svc_admin_page_start('Services', 'Manage', 'services');
     <?php endforeach; ?>
 <?php endforeach; ?>
 
-<noscript><style>.sv-body { grid-template-rows: 1fr; visibility: visible; }</style></noscript>
-<?php
-/* Drop-down sections. The buttons in a section reload the page, so the open
-   sections are remembered for this browser tab. */
-svc_admin_page_end(<<<'JS'
-(() => {
-    const KEY = 'sv_open_sections', SKIP = 'sv_skip_anchor';
-    const read = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
-    const save = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
-    const sections = [...document.querySelectorAll('.sv-section')];
-    const setOpen = (sec, open) => {
-        sec.classList.toggle('open', open);
-        sec.querySelector('.sv-toggle').setAttribute('aria-expanded', open);
-    };
-    const remember = () => save(KEY, sections.filter((s) => s.classList.contains('open')).map((s) => s.id).join(' '));
-
-    const open = (read(KEY) || '').split(' ');
-    // Coming back from adding or editing a service: open its section. Not after
-    // moving or hiding a whole section, which should stay as it was.
-    if (read(SKIP) !== '1') open.push(location.hash.slice(1));
-    save(SKIP, '');
-
-    sections.forEach((sec) => {
-        const head = sec.querySelector('.sv-card-head');
-        setOpen(sec, open.includes(sec.id));
-        head.addEventListener('click', (e) => {
-            if (e.target.closest('.sv-actions')) return;
-            setOpen(sec, !sec.classList.contains('open'));
-            remember();
-        });
-        head.addEventListener('submit', () => save(SKIP, '1'));
-    });
-    remember();
-})();
-JS); ?>
+<?php svc_admin_page_end(svc_sections_js()); ?>

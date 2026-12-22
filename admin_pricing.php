@@ -88,7 +88,7 @@ svc_admin_page_start('Pricing', 'Manage', 'pricing');
     <a href="admin_services.php">Services</a>.
 </p>
 
-<form method="post" action="admin_pricing.php" novalidate>
+<form method="post" action="admin_pricing.php" id="priceForm" novalidate>
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
 
     <section class="sv-card sv-card--feature">
@@ -107,13 +107,20 @@ svc_admin_page_start('Pricing', 'Manage', 'pricing');
     <?php foreach ($sections as $sec):
         $items = $bySection[$sec['id']] ?? [];
         if (!$items) continue;
+        $anchor = 'sec-' . $sec['id'];
     ?>
-    <section class="sv-card">
-        <h2 style="margin-bottom:8px;">
-            <?= svc_e($sec['title']) ?>
+    <section class="sv-card sv-section" id="<?= $anchor ?>">
+        <div class="sv-card-head"><h2>
+            <button type="button" class="sv-toggle" aria-expanded="false" aria-controls="<?= $anchor ?>-list">
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                <?= svc_e($sec['title']) ?>
+            </button>
+            <span class="sv-chip"><?= count($items) ?> price<?= count($items) === 1 ? '' : 's' ?></span>
             <span class="sv-chip"><?= $sec['category'] === 'event' ? 'Events' : 'Studio' ?></span>
             <?php if (!$sec['is_active']): ?><span class="sv-chip off">Hidden section</span><?php endif; ?>
-        </h2>
+            <span class="sv-chip warn sv-changed">Not saved yet</span>
+        </h2></div>
+        <div class="sv-body" id="<?= $anchor ?>-list"><div>
         <?php foreach ($items as $svc): $fid = 'price-' . $svc['id']; ?>
         <div class="sv-rate-row sv-price-row" style="grid-template-columns: 1fr 190px;">
             <label for="<?= $fid ?>">
@@ -133,6 +140,7 @@ svc_admin_page_start('Pricing', 'Manage', 'pricing');
             </div>
         </div>
         <?php endforeach; ?>
+        </div></div>
     </section>
     <?php endforeach; ?>
 
@@ -141,4 +149,22 @@ svc_admin_page_start('Pricing', 'Manage', 'pricing');
     </div>
 </form>
 
-<?php svc_admin_page_end(); ?>
+<?php
+svc_admin_page_end(svc_sections_js() . <<<'JS'
+
+(() => {
+    const form = document.getElementById('priceForm');
+    form.addEventListener('input', (e) => {
+        const sec = e.target.closest('.sv-section');
+        sec?.classList.toggle('changed', [...sec.querySelectorAll('input')].some((i) => i.value !== i.defaultValue || i.validity.badInput));
+    });
+    // One wrong price stops the whole save, so open its section and show it.
+    form.addEventListener('submit', (e) => {
+        const wrong = [...form.querySelectorAll('input:invalid')];
+        if (!wrong.length) return;
+        e.preventDefault();
+        wrong.forEach((i) => i.closest('.sv-section:not(.open)')?.querySelector('.sv-toggle').click());
+        setTimeout(() => wrong[0].reportValidity(), 350);   // once the section has opened
+    });
+})();
+JS); ?>
