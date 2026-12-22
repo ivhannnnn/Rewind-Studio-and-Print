@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
 
 /* ── Auth guard ───────────────────────────────────────────────────────── */
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {

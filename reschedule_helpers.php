@@ -155,7 +155,7 @@ function reschedule_booking(mysqli $conn, int $bookingId, string $newDate, strin
         // ── Availability on the new date (ignoring THIS booking) ─────────
         $cs = $conn->prepare("
             SELECT event_time FROM bookings
-            WHERE  event_date = ? AND category = ? AND status != 'Cancelled' AND id != ?
+            WHERE  event_date = ? AND category = ? AND status NOT IN ('Cancelled', 'Rejected') AND id != ?
         ");
         $cs->bind_param('ssi', $newDate, $category, $bookingId);
         $cs->execute();

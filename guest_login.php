@@ -70,6 +70,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) {
 //     anyone else has to prove it is theirs with the emailed link.
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/customer_session.php';
+require_once __DIR__ . '/login_limits.php';
 $stmt = $conn->prepare(
     "SELECT * FROM users WHERE email = ? LIMIT 1"
 );
@@ -117,6 +118,11 @@ if ($existing) {
     // Brand new guest — create the lightweight account now (same shape as
     // the Google/Facebook login flow: full_name + email only, no username
     // or password).
+    if (login_blocked($conn, new_account_limits())) {
+        $_SESSION['guest_error'] = "Too many new accounts from this connection. Please wait 15 minutes and try again.";
+        header("Location: login.php");
+        exit();
+    }
     $stmt_insert = $conn->prepare("INSERT INTO users (full_name, email) VALUES (?, ?)");
     $stmt_insert->bind_param("ss", $name, $email);
 
@@ -127,6 +133,7 @@ if ($existing) {
     }
 
     $new_user_id = $stmt_insert->insert_id;
+    login_attempt_add($conn, new_account_limits());
 }
 
 session_regenerate_id(true);

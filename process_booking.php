@@ -5,6 +5,9 @@ require_once __DIR__ . '/customer_session.php';
 require_once __DIR__ . '/downpayment_helpers.php';
 require_once __DIR__ . '/pricing_helpers.php';
 
+// So one person cannot fill the calendar: requests waiting for the admin's answer.
+const MAX_PENDING_BOOKINGS = 3;
+
 // Free up dates held by Approved bookings that were never paid within 7 days
 expire_overdue_downpayments($conn);
 
@@ -265,6 +268,18 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     }
 
+    // ================= REQUESTS STILL WAITING =================
+
+    $waiting = $conn->prepare("SELECT COUNT(*) FROM bookings WHERE user_id = ? AND status = 'Pending' AND event_date >= CURDATE()");
+    $waiting->bind_param("i", $user_id);
+    $waiting->execute();
+    if ($waiting->get_result()->fetch_row()[0] >= MAX_PENDING_BOOKINGS) {
+        $_SESSION['booking_error'] = "❌ You already have " . MAX_PENDING_BOOKINGS
+            . " bookings waiting for approval. Please wait for our answer, or cancel one of them first.";
+        header("Location: book.php?service=" . urlencode($service_name));
+        exit();
+    }
+
     // ================= PRICE =================
 
     $package_price = $service_info['price'];
@@ -308,7 +323,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         FROM bookings
         WHERE event_date = ?
         AND category = ?
-        AND status != 'Cancelled'
+        AND status NOT IN ('Cancelled', 'Rejected')
     ");
     $check->bind_param("ss", $event_date, $category);
     $check->execute();

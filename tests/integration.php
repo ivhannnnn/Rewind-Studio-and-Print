@@ -244,6 +244,8 @@ test('changing the email removes the Google link, and needs a password', functio
     $b('logins.php', ['username' => 'linked', 'password' => 'Correct1pw']);
     $save = ['update_profile' => 1, 'full_name' => 'Linked', 'username' => 'linked', 'email' => 'other@example.test'];
     $b('profile.php', $save, 'profile.php');
+    same('linked@example.test', $conn->query('SELECT email FROM users WHERE id = 60')->fetch_row()[0], 'without the password');
+    $b('profile.php', $save + ['current_password' => 'Correct1pw'], 'profile.php');
     same(['other@example.test', null], $conn->query('SELECT email, google_id FROM users WHERE id = 60')->fetch_row(), 'saved');
     same(200, $b('profile.php')[0], 'still logged in');
 });
@@ -294,7 +296,7 @@ test('one payment takes one receipt until it is rejected', function () use ($con
     $id = $book(['user_id' => 66, 'status' => 'Approved', 'approved_at' => date('Y-m-d H:i:s'), 'package_price' => 1000, 'down_payment' => 300]);
     $png = tempnam(sys_get_temp_dir(), 'png');
     file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
-    $send = fn() => $b('submit_payment.php', ['booking_id' => $id, 'amount' => 300, 'reference_number' => 'ABC12345',
+    $send = fn() => $b('submit_payment.php', ['booking_id' => $id, 'amount' => 300, 'reference_number' => 'PAYER12345',
         'receipt_image' => new CURLFile($png, 'image/png', 'r.png')], 'booking_status.php')[2];
     $files = fn() => count(glob("$app/uploads/receipts/receipt_{$id}_*"));
     same(["success.php?booking_id=$id", '', 1], [$send(), $send(), $files()], 'second receipt is refused');
@@ -326,4 +328,86 @@ test('messages sent from a shared computer are gone after logout', function () u
     same(true, str_contains($b('contact.php')[1], 'LOGGED-IN'), 'the customer sees theirs');
     $b('logout.php');
     same(0, preg_match('/BEFORE-LOGIN|LOGGED-IN/', $b('contact.php')[1]), 'after logout');
+});
+
+// ── Second round, December 2026 ────────────────────────────────────────────
+$boss = function (): Closure {
+    $b = browser();
+    same('admin_dashboard.php', $b('admin_login.php', ['login' => 1, 'username' => 'boss', 'password' => 'Correct1pw'], 'admin_login.php')[2], 'admin logs in');
+    return $b;
+};
+test('an admin is logged out when the password changes or the account is deleted', function () use ($conn, $boss, $hash) {
+    $b = $boss();
+    same(200, $b('admin_users.php')[0], 'before');
+    $conn->execute_query("UPDATE admins SET password = ? WHERE username = 'boss'", [password_hash('Correct1pw', PASSWORD_DEFAULT)]);
+    foreach (['admin_dashboard', 'admin_bookings', 'admin_payments', 'admin_users', 'admin_messages', 'admin_contact_messages', 'admin_services', 'admin_pricing', 'admin_sales_report', 'print_bookings'] as $page) {
+        same('admin_login.php', $b("$page.php")[2], "$page.php after a new password");
+    }
+    $b = $boss();
+    $row = $conn->query("SELECT * FROM admins WHERE username = 'boss'")->fetch_assoc();
+    $conn->query("DELETE FROM admins WHERE username = 'boss'");
+    same('admin_login.php', $b('admin_contact_messages.php')[2], 'after deleting the account');
+    $conn->execute_query('INSERT INTO admins (' . implode(',', array_keys($row)) . ') VALUES (' . rtrim(str_repeat('?,', count($row)), ',') . ')', array_values($row));
+});
+test('a cancelled booking never comes back', function () use ($conn, $book, $boss, $status) {
+    $b = $boss();
+    $id = $book(['status' => 'Cancelled', 'payment_status' => 'Pending Verification', 'package_price' => 1000, 'down_payment' => 300]);
+    same(true, str_contains($b('admin_payments.php')[1], 'This booking is cancelled'), 'the admin is told');
+    $b('approve_payment.php', ['booking_id' => $id], 'admin_payments.php');
+    same(['Cancelled', 'Paid'], $conn->query("SELECT status, payment_status FROM bookings WHERE id = $id")->fetch_row(), 'payment is only recorded');
+    $b('reject_payment.php', ['booking_id' => $id, 'reject_reason' => 'x'], 'admin_payments.php');
+    same('Paid', $conn->query("SELECT payment_status FROM bookings WHERE id = $id")->fetch_row()[0], 'an approved payment cannot be rejected');
+    foreach (['approve', 'confirm', 'finish', 'reject'] as $action) {
+        $b('admin_bookings.php', ['id' => $id, 'action' => $action], 'admin_bookings.php');
+        same('Cancelled', $status($id), "$action on an old page");
+    }
+    $id = $book([]);
+    foreach (['approve' => 'Approved', 'confirm' => 'Confirmed', 'finish' => 'Completed'] as $action => $to) {
+        $b('admin_bookings.php', ['id' => $id, 'action' => $action], 'admin_bookings.php');
+        same($to, $status($id), "normal $action");
+    }
+    $id = $book(['status' => 'Approved', 'payment_status' => 'Pending Verification']);
+    $b('approve_payment.php', ['booking_id' => $id], 'admin_payments.php');
+    same('Confirmed', $status($id), 'normal payment');
+});
+test('3 waiting bookings per customer, and a rejected one frees its day', function () use ($conn, $member) {
+    $conn->query('DELETE FROM bookings');
+    $order = function (Closure $b, int $days) use ($conn): bool {
+        $before = $conn->query('SELECT id FROM bookings')->num_rows;
+        $b('process_booking.php', ['agree_nonrefundable' => 1, 'service_name' => 'Gold Package', 'event_date' => date('Y-m-d', strtotime("+$days days")), 'event_time' => '2:00 PM',
+            'phone' => '09171234567', 'location' => 'L', 'client_address' => 'A', 'event_type' => 'E', 'church' => 'C', 'reception' => 'R'], 'book.php?service=Gold%20Package');
+        return $conn->query('SELECT id FROM bookings')->num_rows > $before;
+    };
+    [$one, $two] = [$member(70, 'onna')(), $member(71, 'twon')()];
+    same([true, true, true, false], [$order($one, 40), $order($one, 41), $order($one, 42), $order($one, 43)], 'first customer');
+    same(false, $order($two, 40), 'taken day');
+    $conn->query("UPDATE bookings SET status = 'Rejected' WHERE user_id = 70 LIMIT 1");
+    same(true, $order($two, 40), 'the rejected day');
+    same(true, $order($one, 43), 'room for one more');
+});
+test('5 new accounts per connection, even with new cookies', function () use ($conn) {
+    $conn->query('DELETE FROM login_attempts');
+    $before = $conn->query('SELECT id FROM users')->num_rows;
+    for ($i = 0; $i < 4; $i++) {
+        browser()('signup.php', ['username' => "many$i", 'full_name' => 'M', 'email' => "many$i@example.test", 'password' => 'Correct1pw'], 'login.php');
+        browser()('guest_login.php', ['guest_name' => 'Many Guests', 'guest_email' => "guest$i@example.test"], 'login.php');
+    }
+    same(5, $conn->query('SELECT id FROM users')->num_rows - $before, 'accounts made');
+    $conn->query('DELETE FROM login_attempts');
+});
+test('a payment reference works for one payment only', function () use ($conn, $book, $member, $boss) {
+    $b = $member(900, 'refer')();
+    $row = ['user_id' => 900, 'status' => 'Approved', 'approved_at' => date('Y-m-d H:i:s'), 'package_price' => 1000, 'down_payment' => 300];
+    [$first, $second] = [$book($row), $book(['event_date' => date('Y-m-d', strtotime('+31 days'))] + $row)];
+    $png = tempnam(sys_get_temp_dir(), 'png');
+    file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+    $pay = fn(string $page, int $id, string $ref) => $b($page, ['booking_id' => $id, 'amount' => 300, 'reference_number' => $ref,
+        'receipt_image' => new CURLFile($png, 'image/png', 'r.png')], 'booking_status.php')[2];
+    same("success.php?booking_id=$first", $pay('submit_payment.php', $first, 'GCASH777'), 'first use');
+    same('', $pay('submit_payment.php', $second, 'gcash777'), 'used for another booking');
+    $conn->query("UPDATE bookings SET status = 'Confirmed', payment_status = 'Paid' WHERE id = $first");
+    same("pay_balance.php?booking_id=$first", $pay('submit_balance_payment.php', $first, 'GCASH777'), 'used again for the balance');
+    same('booking_status.php', $pay('submit_balance_payment.php', $first, 'GCASH778'), 'a new number for the balance');
+    $conn->query("UPDATE bookings SET payment_status = 'Pending Verification', reference_number = 'GCASH777' WHERE id = $second");   // one sent before the rule
+    same(true, str_contains($boss()('admin_payments.php')[1], 'used more than once'), 'the admin is warned');
 });

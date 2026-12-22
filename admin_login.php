@@ -14,6 +14,7 @@ if (!empty($_SESSION['admin']['id'])) {
 
 include 'db.php';   // provides $conn (mysqli)
 require_once __DIR__ . '/login_limits.php';
+require_once __DIR__ . '/admin_session.php';
 
 // ── CSRF token generation ──────────────────────────────────────────────────
 if (empty($_SESSION['csrf_token'])) {
@@ -104,6 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
                     'id'        => (int) $admin['id'],
                     'full_name' => htmlspecialchars($admin['full_name'], ENT_QUOTES, 'UTF-8'),
                     'username'  => htmlspecialchars($admin['username'],  ENT_QUOTES, 'UTF-8'),
+                    'key'       => admin_session_key($conn, (int) $admin['id']),
                 ];
                 $_SESSION['login_time'] = time();
 

@@ -14,6 +14,8 @@ $path  = '';
 if ($isAdmin || $userId > 0) {
     require __DIR__ . '/db.php';
     require_once __DIR__ . '/customer_session.php';
+    require_once __DIR__ . '/admin_session.php';
+    $isAdmin = !empty($_SESSION['admin']);
     $userId = (int) ($_SESSION['user']['id'] ?? 0);
     $column = ($_GET['type'] ?? '') === 'balance' ? 'balance_receipt_image' : 'receipt_image';
     $stmt = $conn->prepare("SELECT $column, user_id FROM bookings WHERE id = ?");

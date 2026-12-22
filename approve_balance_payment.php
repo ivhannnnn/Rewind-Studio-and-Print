@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
 
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
     header("Location: admin_login.php");

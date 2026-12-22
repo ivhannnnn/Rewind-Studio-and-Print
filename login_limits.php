@@ -63,3 +63,9 @@ function login_attempts_clear(mysqli $conn, array $limits): void
     $stmt->bind_param('s', $bucket);
     $stmt->execute();
 }
+
+/** New accounts from one internet connection, however often cookies are cleared. */
+function new_account_limits(): array
+{
+    return ['new-account|ip|' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown') => 5];
+}

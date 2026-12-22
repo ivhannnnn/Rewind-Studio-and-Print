@@ -68,7 +68,7 @@ $studioTakenSlotsPerDate = [];   // date => [slot, slot, ...]
 $studioQuery = mysqli_query($conn, "
     SELECT event_date, event_time
     FROM bookings
-    WHERE category = 'studio' AND status != 'Cancelled'
+    WHERE category = 'studio' AND status NOT IN ('Cancelled', 'Rejected')
 ");
 
 if (!$studioQuery) {

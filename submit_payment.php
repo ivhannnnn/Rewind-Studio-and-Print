@@ -3,6 +3,7 @@ require_once __DIR__ . '/session_boot.php';
 include "db.php";
 require_once __DIR__ . '/customer_session.php';
 require_once __DIR__ . '/downpayment_helpers.php';
+require_once __DIR__ . '/balance_helpers.php';
 
 if (!isset($_SESSION['user'])) {
     header("Location: login.php");
@@ -54,6 +55,9 @@ if (!$stmt->get_result()->fetch_assoc()) {
 }
 if (!in_array(strtolower(trim($dlRow['payment_status'] ?? '')), ['', 'unpaid'], true)) {
     die("We already have a receipt for this booking. Please check your booking status.");
+}
+if (reference_used_by($conn, $reference, $booking_id, 'reference_number') !== null) {
+    die("This reference number was already used for another payment. Please go back and check it, or message us if it is correct.");
 }
 
 // ── Handle receipt upload ────────────────────────────────────────────────────

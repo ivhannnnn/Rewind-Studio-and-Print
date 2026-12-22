@@ -66,6 +66,9 @@ if (!balance_window_open($booking['event_date'])) {
 if (!balance_payable($booking)) {
     balance_fail('This booking is not eligible for a balance payment right now.');
 }
+if (reference_used_by($conn, $reference, $booking_id, 'balance_reference_number') !== null) {
+    balance_fail('This reference number was already used for another payment. Please check it, or message us if it is correct.', $booking_id);
+}
 
 // ── Receipt upload ──────────────────────────────────────────────────────────
 $upload_dir = __DIR__ . '/uploads/receipts/';

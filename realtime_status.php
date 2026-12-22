@@ -31,6 +31,7 @@ require_once __DIR__ . '/session_boot.php';
 session_write_close(); // read-only — release the session lock immediately
 include("db.php");
 require_once __DIR__ . '/customer_session.php';
+require_once __DIR__ . '/admin_session.php';
 require_once __DIR__ . '/contact_cookie_helpers.php';
 
 header('Content-Type: application/json');
