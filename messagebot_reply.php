@@ -102,7 +102,14 @@ if ($msgOwn->get_result()->num_rows === 0) {
     exit();
 }
 
-/* ── Idempotency: don't reply twice to the same message ─────────────────── */
+/* ── Idempotency: don't reply twice to the same message ───────────────────
+   The lock (freed when this request ends) stops several requests for one
+   message from each paying for a Gemini call. */
+if (!$conn->query("SELECT GET_LOCK('bot_$message_id', 0)")->fetch_row()[0]) {
+    http_response_code(429);
+    echo json_encode(['error' => 'Too many requests, please slow down.']);
+    exit();
+}
 $existing = $conn->prepare("SELECT reply, created_at FROM message_replies WHERE message_id=? LIMIT 1");
 $existing->bind_param("i", $message_id);
 $existing->execute();

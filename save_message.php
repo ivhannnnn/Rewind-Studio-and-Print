@@ -83,6 +83,27 @@ if ($own->get_result()->num_rows === 0) {
     exit();
 }
 
+// The limits above are per login. These are per customer, however many logins
+// they open; the lock makes messages sent at the same moment wait in line.
+$lock = "chat_$user_id";
+$ls = $conn->prepare("SELECT GET_LOCK(?, 5)");
+$ls->bind_param("s", $lock);
+$ls->execute();
+$locked = (int) $ls->get_result()->fetch_row()[0];
+$recent = $conn->prepare("
+    SELECT COUNT(*), COALESCE(SUM(created_at > NOW() - INTERVAL 1 SECOND), 0)
+    FROM   messages
+    WHERE  user_id=? AND sender='user' AND created_at > NOW() - INTERVAL 1 MINUTE
+");
+$recent->bind_param("i", $user_id);
+$recent->execute();
+[$last_minute, $last_second] = $recent->get_result()->fetch_row();
+if (!$locked || $last_minute >= 20 || $last_second > 0) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'error' => 'Too many messages — please slow down.']);
+    exit();
+}
+
 /* ── Insert message ───────────────────────────────────────────────────── */
 $stmt = $conn->prepare("
     INSERT INTO messages (user_id, booking_id, message, sender, status, created_at)
@@ -92,6 +113,7 @@ $stmt->bind_param("iis", $user_id, $booking_id, $message);
 $stmt->execute();
 
 $message_id = (int) $conn->insert_id;
+$conn->query("DO RELEASE_LOCK('$lock')");
 
 /* Rotate CSRF token */
 $_SESSION['csrf_token'] = bin2hex(random_bytes(32));

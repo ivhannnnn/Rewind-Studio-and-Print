@@ -230,6 +230,12 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
             header("Location: book.php?service=" . urlencode($service_name));
             exit();
         }
+        // 14:00 from the time picker, or 2:00 PM typed in a browser without one.
+        if (!preg_match('/^(([01]\d|2[0-3]):[0-5]\d|(0?[1-9]|1[0-2]):[0-5]\d ?[AP]M)$/i', $event_time)) {
+            $_SESSION['booking_error'] = "❌ Please choose a valid event time (e.g. 2:00 PM).";
+            header("Location: book.php?service=" . urlencode($service_name));
+            exit();
+        }
     }
 
     // ================= VALIDATE PHONE =================
