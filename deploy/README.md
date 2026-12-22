@@ -26,7 +26,8 @@ is switched on.
    `config.php` needs before the first deployment. Then open `https://your-site/.env`:
    it must show an error. If it shows the file, delete `.env` from the server
    straight away and change the passwords.
-   `google_config.php` is needed as well if Google login is used.
+   For Google login, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`,
+   and add `<APP_URL>/google_auth.php` to the client's authorized redirect URIs.
    Deployments never touch these files.
 3. Production only: import the live database, and copy `uploads/` and `gallery/`
    from the current host.
