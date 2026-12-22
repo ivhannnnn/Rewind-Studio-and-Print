@@ -126,9 +126,9 @@ body::before {
    viewport, but the sidebar covers its left edge — without this offset
    the subject looks off-center relative to the visible content area. */
 body:has(.sidebar[aria-label="Account navigation"])::before {
-  background:
-    linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.6) 40%, rgba(255,255,255,0.75) 78%, rgba(255,255,255,0.85) 100%),
-    url('486603552_1072841941528975_1520142067500954297_n.jpg') calc(50% + 130px) 20% / cover no-repeat;
+  /* 260px wider than the screen: the photo's centre moves 130px right
+     and it still reaches the left edge, under the see-through sidebar */
+  right: -260px;
 }
 
 header {
