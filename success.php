@@ -48,26 +48,14 @@
         .step-row.active i { color: #000000; }
         .step-row.next  i  { opacity: .35; }
 
-        .btn-home {
-            display: inline-block;
-            padding: 13px 28px;
-            background: #ffffff;
+        .success-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+        .btn-home, .btn-status {
+            flex: 1 1 200px;
+            padding: 13px 16px;
             border-radius: 12px;
-            color: #000000;
-            text-decoration: none;
-            font-weight: 700;
-            font-size: .95rem;
-            margin-right: 10px;
-        }
-        .btn-status {
-            display: inline-block;
-            padding: 13px 28px;
-            background: #ffffff;
-            border: 1px solid #000000;
-            border-radius: 12px;
-            color: #000000;
             text-decoration: none;
             font-size: .95rem;
+            white-space: nowrap;
         }
     </style>
 </head>
@@ -112,12 +100,14 @@ $booking_id = (int) ($_GET['booking_id'] ?? 0);
         </div>
     </div>
 
+    <div class="success-actions">
     <a href="dashboard.php" class="btn-home">
         <i class="fas fa-house" style="margin-right:6px;"></i>Go to Dashboard
     </a>
     <a href="booking_status.php" class="btn-status">
         <i class="fas fa-list" style="margin-right:6px;"></i>My Bookings
     </a>
+    </div>
 </div>
 
 

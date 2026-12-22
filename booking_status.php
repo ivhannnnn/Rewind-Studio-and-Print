@@ -261,20 +261,20 @@ $current = basename($_SERVER['PHP_SELF']);
             text-align: center;
             margin-top: 2px;
         }
-        .btn-cancel {
+        button.btn-cancel {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             background: none !important;
             border: none !important;
-            color: rgba(0,0,0,.55) !important;
+            color: rgba(0,0,0,.7) !important;
             font-weight: 600;
             padding: 6px 4px;
             font-size: .82rem;
             cursor: pointer;
             transition: color .2s ease;
         }
-        .btn-cancel:hover {
+        button.btn-cancel:hover {
             color: #000000 !important;
             text-decoration: underline;
         }

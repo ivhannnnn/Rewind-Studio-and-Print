@@ -36,7 +36,7 @@
   --info: #2563eb;
   --info-bg: #eaf1fd;
 
-  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg: rgba(255,255,255,0.6);
   --glass-bg-strong: rgba(255, 255, 255, 0.75);
   --glass-border: rgba(10, 10, 10, 0.12);
   --glass-blur: blur(26px);
@@ -136,7 +136,7 @@ header {
 }
 
 h1, h2, h3, .display,
-.section-title, .page-title, .brand, .logo-text {
+.section-title, .page-title, .sidebar .brand, .logo-text {
   font-family: var(--font-display);
   font-weight: 700;
   color: #0a0a0a;
@@ -234,7 +234,7 @@ a:hover { text-decoration-color: var(--accent); color: var(--accent-dark); }
 .payment-card, .message-card, .convo-card, .reminder-card, .quick-card,
 .portfolio-item, .feature-card, .review-card, .about-card, .calendar-card,
 .process-card, .price-card, .success-box, .gcash-box, .upload-box,
-.rating-box, .addon-box, .login-card, .fp-card, .box {
+.rating-box, .addon-box {
   background: var(--glass-bg) !important;
   backdrop-filter: var(--glass-blur) !important;
   -webkit-backdrop-filter: var(--glass-blur) !important;
@@ -243,6 +243,17 @@ a:hover { text-decoration-color: var(--accent); color: var(--accent-dark); }
   box-shadow: var(--shadow-sm) !important;
   transition: transform 0.4s var(--ease-out), box-shadow 0.4s var(--ease-out), border-color 0.4s var(--ease-out) !important;
   animation: fadeInUp 0.5s var(--ease-out) both;
+}
+
+/* Sign-in style pages (forgot / reset password, admin login): the same card
+   as login.php. */
+.login-card, .fp-card, .box {
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid #000000;
+  border-radius: 22px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
 }
 
 .card:not(#authCard):hover, .service-card:hover, .package-card:hover, .booking-card:hover,
@@ -387,7 +398,7 @@ hr, .divider {
 }
 
 /* Accent gradient text utility, for hero titles etc. */
-.accent-text, .price-value--gold, .stat-icon--gold i {
+.accent-text, .price-value--gold {
   background: linear-gradient(120deg, var(--accent-dark), var(--accent), var(--accent-2), var(--accent));
   background-size: 300% 100%;
   -webkit-background-clip: text;
@@ -397,6 +408,7 @@ hr, .divider {
   animation: gradientShift 6s ease infinite;
 }
 .stat-icon--gold {
+  color: var(--accent-dark) !important;
   background: linear-gradient(135deg, var(--accent-glow-soft), transparent) !important;
   border-color: var(--accent) !important;
 }
@@ -562,7 +574,7 @@ hr, .divider {
   box-shadow: 6px 0 28px rgba(10,10,10,0.05);
 }
 
-.brand {
+.sidebar .brand {
   text-align: center;
   padding: 16px 14px 20px;
   margin-bottom: 22px;
@@ -570,7 +582,7 @@ hr, .divider {
   border-radius: 14px;
   background: rgba(255,255,255,0.4);
 }
-.brand img {
+.sidebar .brand img {
   width: 60px;
   height: 60px;
   border-radius: 50%;
@@ -579,14 +591,14 @@ hr, .divider {
   box-shadow: var(--shadow-md);
   margin: 0 auto 12px;
 }
-.brand h2 {
+.sidebar .brand h2 {
   font-family: var(--font-display);
   font-size: 1.08rem;
   font-weight: 700;
   color: #0a0a0a;
   letter-spacing: 0.02em;
 }
-.brand span {
+.sidebar .brand span {
   display: inline-block;
   margin-top: 7px;
   padding: 3px 10px;
@@ -729,6 +741,17 @@ hr, .divider {
   color: #0a0a0a;
   line-height: 1.1;
 }
+
+.topbar .topbar-login-btn {
+  display: inline-block;
+  padding: 9px 22px;
+  font-size: 0.85rem;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+/* These icons come before their input, whose blur would otherwise cover them */
+.input-icon-group > i, .bk-search > i, .pm-search > i, .cm-search > i { z-index: 1; }
 
 .admin-chip {
   display: flex;

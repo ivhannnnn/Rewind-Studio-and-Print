@@ -160,8 +160,8 @@ if ($locked_out) {
             --gold-light: #c8cacd;
             --gold-dim: rgba(138,141,145,0.28);
             --gold-bdr: rgba(138,141,145,0.45);
-            --glass-bg:    rgba(255,255,255,0.07);
-            --glass-bg2:   rgba(255,255,255,0.11);
+            --glass-bg:    rgba(255,255,255,0.6);
+            --glass-bg2:   rgba(255,255,255,0.7);
             --glass-bdr:   rgba(255,255,255,0.13);
             --white:       #ffffff;
             --off-white:   rgba(255,255,255,0.88);
@@ -211,14 +211,7 @@ if ($locked_out) {
 
         /* ── Card ────────────────────────────────────────────────────────────── */
         .login-card {
-            background: #ffffff;
-            backdrop-filter: var(--blur);
-            -webkit-backdrop-filter: var(--blur);
-            border: 1px solid #000000;
-            border-top: 2px solid #000000;
-            border-radius: var(--radius-lg);
-            padding: 44px 40px 40px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            padding: 42px 38px 36px;
             animation: fadeUp 0.45s ease both;
         }
 
@@ -499,7 +492,7 @@ if ($locked_out) {
             content: '';
             flex: 1;
             height: 1px;
-            background: #ffffff;
+            background: rgba(0,0,0,0.35);
         }
 
         /* ── Footer links ────────────────────────────────────────────────────── */

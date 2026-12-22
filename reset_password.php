@@ -73,20 +73,24 @@ if (!isset($_GET['token']) || !preg_match('/^[a-f0-9]{32}$/', $_GET['token'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reset Password — Rewind Studio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
     <style>
-        body { font-family: sans-serif; background: #ffffff; color: #000000; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-        .box { background: #ffffff; border: 1px solid #000000; border-radius: 12px; padding: 2rem; width: 100%; max-width: 400px; }
-        h2 { margin-bottom: 1.2rem; }
-        input[type=password] { width: 100%; padding: .6rem; margin-bottom: .8rem; border-radius: 6px; border: 1px solid #000000; background: #ffffff; color: #000000; }
-        button { width: 100%; padding: .7rem; background: #ffffff; color: #000000; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
-        .msg { padding: .6rem; border-radius: 6px; margin-bottom: 1rem; }
-        .error   { background: #ffffff; border: 1px solid #000000; }
-        .success { background: #ffffff; border: 1px solid #000000; }
-        a { color: #000000; }
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; line-height: 1.6; color: #000000; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 28px 20px; }
+        .box { padding: 42px 38px 36px; width: 100%; max-width: 470px; }
+        .logo { display: block; width: 58px; height: 58px; margin: 0 auto 10px; border-radius: 50%; border: 2px solid #000000; object-fit: cover; }
+        h2 { margin-bottom: 26px; font-size: 1.55rem; line-height: 1.15; text-align: center; }
+        label { display: block; margin-bottom: 7px; font-size: .76rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+        input[type=password] { width: 100%; padding: 13px 14px; margin-bottom: 18px; border-radius: 10px; border: 1px solid #000000; background: #ffffff; color: #000000; font-size: .92rem; }
+        button { width: 100%; padding: 14px; border-radius: 30px; font-size: .92rem; cursor: pointer; }
+        .msg { padding: 13px 16px; border-radius: 10px; margin-bottom: 22px; background: #ffffff; border: 1px solid #000000; font-size: .85rem; font-weight: 500; }
+        .back { text-align: center; font-size: .82rem; }
+        @media (max-width: 480px) { .box { padding: 34px 22px 28px; } }
     </style>
 </head>
 <body>
 <div class="box">
+    <img src="logo.jpg" alt="Rewind Studio logo" class="logo">
     <h2>Reset Password</h2>
 
     <?php if ($error): ?>
@@ -98,14 +102,14 @@ if (!isset($_GET['token']) || !preg_match('/^[a-f0-9]{32}$/', $_GET['token'])) {
 
     <?php if ($valid): ?>
     <form method="POST" action="reset_password.php?token=<?= htmlspecialchars(urlencode($token)) ?>">
-        <label>New Password (min 8 chars)</label>
-        <input type="password" name="password" required minlength="8" autocomplete="new-password">
-        <label>Confirm Password</label>
-        <input type="password" name="password2" required minlength="8" autocomplete="new-password">
+        <label for="password">New Password (min 8 chars)</label>
+        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+        <label for="password2">Confirm Password</label>
+        <input type="password" id="password2" name="password2" required minlength="8" autocomplete="new-password">
         <button type="submit">Reset Password</button>
     </form>
     <?php elseif (!$success): ?>
-        <p><a href="forgot_password.php">← Request a new reset link</a></p>
+        <p class="back"><a href="forgot_password.php">← Request a new reset link</a></p>
     <?php endif; ?>
 </div>
 </body>

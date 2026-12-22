@@ -58,13 +58,6 @@ $conversations = $conn->query("
         .topbar-eyebrow { font-size: .75rem; opacity: .55; text-transform: uppercase; margin: 0; }
         .topbar-title   { font-size: 1.5rem; font-weight: 700; margin: 0; }
         .admin-chip { display: flex; align-items: center; gap: 10px; }
-        .admin-avatar {
-            width: 36px; height: 36px; border-radius: 50%;
-            background: #ffffff;
-            display: flex; align-items: center; justify-content: center;
-            font-weight: 700;
-        }
-
         .convo-list { display: flex; flex-direction: column; gap: 10px; }
 
         .convo-card {

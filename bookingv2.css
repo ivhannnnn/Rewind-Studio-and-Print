@@ -18,8 +18,8 @@
     --gold: #8a8d91;
     --gold-light: #c8cacd;
     --gold-dim: rgba(138,141,145,0.28);
-    --glass-bg:   rgba(255,255,255,0.07);
-    --glass-bg2:  rgba(255,255,255,0.11);
+    --glass-bg:   rgba(255,255,255,0.6);
+    --glass-bg2:  rgba(255,255,255,0.7);
     --glass-bdr:  rgba(255,255,255,0.15);
     --gold-bdr: rgba(138,141,145,0.45);
     --white:      #ffffff;
