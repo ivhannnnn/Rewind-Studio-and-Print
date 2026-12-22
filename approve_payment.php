@@ -8,6 +8,7 @@
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
 
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
     header("Location: admin_login.php");
@@ -31,7 +32,7 @@ if ($booking_id <= 0) {
 }
 
 // Check current payment_status — now uses prepared statement (no raw interpolation)
-$check = $conn->prepare("SELECT payment_status FROM bookings WHERE id = ?");
+$check = $conn->prepare("SELECT payment_status, status FROM bookings WHERE id = ?");
 $check->bind_param("i", $booking_id);
 $check->execute();
 $current = $check->get_result()->fetch_assoc();
@@ -45,7 +46,7 @@ if (!$current) {
 $stmt = $conn->prepare("
     UPDATE bookings
     SET payment_status = 'Paid',
-        status         = 'Confirmed',
+        status         = IF(status = 'Approved', 'Confirmed', status),
         approved_at    = NOW()
     WHERE id = ?
     AND LOWER(TRIM(payment_status)) = 'pending verification'
@@ -54,7 +55,10 @@ $stmt->bind_param("i", $booking_id);
 $stmt->execute();
 
 if ($stmt->affected_rows > 0) {
-    $_SESSION['msg'] = ['type' => 'success', 'text' => "Payment for Booking #$booking_id approved! Booking is now Confirmed."];
+    // A cancelled booking stays cancelled: its date may be someone else's now.
+    $_SESSION['msg'] = ['type' => 'success', 'text' => in_array($current['status'], ['Cancelled', 'Rejected'], true)
+        ? "Payment for Booking #$booking_id was recorded, but the booking stays {$current['status']}."
+        : "Payment for Booking #$booking_id approved! Booking is now Confirmed."];
 } else {
     $current_status = htmlspecialchars($current['payment_status']);
     $_SESSION['msg'] = [

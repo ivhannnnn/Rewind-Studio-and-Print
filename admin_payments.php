@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
 require_once __DIR__ . '/balance_helpers.php';
 require_once __DIR__ . '/downpayment_helpers.php';
 header("X-Frame-Options: DENY");
@@ -44,6 +45,18 @@ $bookings = [];
 while ($row = $pendingResult->fetch_assoc()) {
     $bookings[] = $row;
 }
+
+// How often each reference number appears. More than once means the same
+// payment may have been sent for two bookings.
+$reference_uses = array_count_values(array_map('strtoupper', array_filter(array_merge(
+    array_column($bookings, 'reference_number'),
+    array_column($bookings, 'balance_reference_number')
+))));
+$reference_warning = function (?string $reference) use ($reference_uses): string {
+    if (($reference_uses[strtoupper((string) $reference)] ?? 0) < 2) return '';
+    return '<span class="status-note warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> '
+         . 'This reference number is used more than once. Check that the money really arrived twice before approving.</span>';
+};
 
 // The query already sorts "Pending Verification" first, so the first row
 // is the most actionable one — that's what opens by default.
@@ -314,6 +327,7 @@ $initials = function (string $name): string {
         .status-note { font-size: .9rem; padding: 10px 0; }
         .status-note.ok  { color: var(--pm-success); }
         .status-note.wait { color: var(--pm-muted); }
+        .status-note.warn { display: block; background: var(--pm-danger-bg); color: var(--pm-danger); border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
 
         /* Reject modal */
         .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(20,20,22,0.45); z-index: 9000; justify-content: center; align-items: center; }
@@ -553,6 +567,14 @@ $initials = function (string $name): string {
                                     </div>
                                 <?php endif; ?>
 
+                                <?php if ($pstatus === 'pending verification'): ?>
+                                    <?= $reference_warning($row['reference_number']) ?>
+                                    <?php if (in_array($row['status'], ['Cancelled', 'Rejected'], true)): ?>
+                                        <span class="status-note warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                                            This booking is <?= htmlspecialchars(strtolower($row['status']), ENT_QUOTES, 'UTF-8') ?>. Approving only records the payment; the booking does not come back.</span>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+
                                 <div class="card-actions">
                                     <?php if ($pstatus === 'pending verification'): ?>
                                         <form method="POST" action="approve_payment.php" style="flex:1;">
@@ -619,6 +641,8 @@ $initials = function (string $name): string {
                                          alt="Balance Receipt"
                                          onclick="openLightbox(this.src)">
                                 <?php endif; ?>
+
+                                <?= $balStatus === 'pending verification' ? $reference_warning($row['balance_reference_number']) : '' ?>
 
                                 <div class="card-actions">
                                     <?php if ($balStatus === 'pending verification'): ?>

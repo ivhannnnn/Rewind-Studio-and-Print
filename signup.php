@@ -14,6 +14,7 @@
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/login_limits.php';
 
 // ── Rate limiting (per IP, 5 attempts per 15 min) ─────────────────────────
 $ip     = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
@@ -104,10 +105,17 @@ if (isset($_POST['username'], $_POST['full_name'], $_POST['email'], $_POST['pass
     }
     $stmt->close();
 
+    if (login_blocked($conn, new_account_limits())) {
+        $_SESSION['signup_error'] = "Too many new accounts from this connection. Please wait 15 minutes and try again.";
+        header("Location: login.php");
+        exit();
+    }
+
     $stmt_insert = $conn->prepare("INSERT INTO users (username, full_name, email, password) VALUES (?, ?, ?, ?)");
     $stmt_insert->bind_param("ssss", $username, $full_name, $email, $password);
 
     if ($stmt_insert->execute()) {
+        login_attempt_add($conn, new_account_limits());
         // Rotate CSRF token after a successful state-changing action
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         $_SESSION['signup_success'] = "Account created successfully! You can now log in.";

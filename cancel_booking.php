@@ -70,7 +70,8 @@ if (!$cancellable) {
     exit();
 }
 
-$update = $conn->prepare("UPDATE bookings SET status = 'Cancelled' WHERE id = ? AND user_id = ?");
+$update = $conn->prepare("UPDATE bookings SET status = 'Cancelled' WHERE id = ? AND user_id = ?
+    AND status IN ('Pending', 'Approved') AND LOWER(TRIM(COALESCE(payment_status, ''))) != 'paid'");
 $update->bind_param("ii", $booking_id, $user_id);
 $update->execute();
 

@@ -14,6 +14,7 @@
 
 require_once __DIR__ . '/session_boot.php';
 include __DIR__ . '/db.php';
+require_once __DIR__ . '/admin_session.php';
 require_once __DIR__ . '/pricing_helpers.php';
 
 /* ── Auth guard ───────────────────────────────────────────────────────── */

@@ -8,6 +8,7 @@
  */
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
 
 if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
     header("Location: admin_login.php");
@@ -31,18 +32,12 @@ if ($booking_id <= 0) {
     exit();
 }
 
-// Fetch receipt path safely — no raw interpolation
-$row_stmt = $conn->prepare("SELECT receipt_image FROM bookings WHERE id = ?");
+// Fetch receipt path safely — no raw interpolation. Only a payment still
+// waiting can be rejected, so an old open page cannot undo an approved one.
+$row_stmt = $conn->prepare("SELECT receipt_image FROM bookings WHERE id = ? AND LOWER(TRIM(payment_status)) = 'pending verification'");
 $row_stmt->bind_param("i", $booking_id);
 $row_stmt->execute();
 $row = $row_stmt->get_result()->fetch_assoc();
-
-if ($row && !empty($row['receipt_image'])) {
-    $filepath = __DIR__ . '/' . $row['receipt_image'];
-    if (file_exists($filepath)) {
-        @unlink($filepath);
-    }
-}
 
 $stmt = $conn->prepare("
     UPDATE bookings
@@ -51,15 +46,18 @@ $stmt = $conn->prepare("
         reference_number = NULL,
         reject_reason    = ?,
         approved_at      = NOW()   -- restart the 7-day window so the customer can re-submit
-    WHERE id = ?
+    WHERE id = ? AND LOWER(TRIM(payment_status)) = 'pending verification'
 ");
 $stmt->bind_param("si", $reject_reason, $booking_id);
 $stmt->execute();
 
-if ($stmt->affected_rows > 0) {
+if ($row && $stmt->affected_rows > 0) {
+    if (!empty($row['receipt_image']) && is_file(__DIR__ . '/' . $row['receipt_image'])) {
+        @unlink(__DIR__ . '/' . $row['receipt_image']);
+    }
     $_SESSION['msg'] = ['type' => 'success', 'text' => "Payment for Booking #$booking_id rejected. Customer can re-submit."];
 } else {
-    $_SESSION['msg'] = ['type' => 'error', 'text' => "Could not reject — booking not found."];
+    $_SESSION['msg'] = ['type' => 'error', 'text' => "Could not reject Booking #$booking_id — its payment is not awaiting verification."];
 }
 
 header("Location: admin_payments.php");

@@ -5,6 +5,7 @@ ini_set('pcre.jit', '0');
 date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
 header("X-Frame-Options: DENY");
 header("X-Content-Type-Options: nosniff");
 /* ── Auth guard ───────────────────────────────────────────────────────── */

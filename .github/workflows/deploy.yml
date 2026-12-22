@@ -39,3 +39,12 @@ jobs:
             **/*.md
             **/deploy/**
             **/tests/**
+
+      # An upload can say it worked and still leave empty files behind.
+      - name: Check that every file arrived
+        timeout-minutes: 15
+        run: python3 deploy/check_upload.py
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}

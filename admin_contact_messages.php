@@ -20,6 +20,11 @@ if (!isset($_SESSION['admin']) || empty($_SESSION['admin'])) {
 }
 
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
+if (empty($_SESSION['admin'])) {
+    header("Location: admin_login.php");
+    exit();
+}
 
 // Safety net: create the replies table on the fly if the migration hasn't
 // been run yet, so this page never hard-fails because of a missing table.

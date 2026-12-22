@@ -96,7 +96,7 @@ $booked_stmt = $conn->prepare("
     FROM   bookings
     WHERE  event_date BETWEEN ? AND ?
     AND    category = ?
-    AND    status != 'Cancelled'
+    AND    status NOT IN ('Cancelled', 'Rejected')
 ");
 $booked_stmt->bind_param('sss', $horizon_start, $horizon_end, $category);
 $booked_stmt->execute();

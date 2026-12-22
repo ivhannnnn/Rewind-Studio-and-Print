@@ -59,6 +59,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Please set a password first. Google login stops working for this account when its email changes.";
         }
 
+        // The email is the key to the account (password resets go there), so an
+        // open browser alone is not enough to change it.
+        if ($email_changed && !empty($old['password']) && !password_verify((string) ($_POST['current_password'] ?? ''), $old['password'])) {
+            $errors[] = "To change your email, please enter your current password.";
+        }
+
         if (empty($errors)) {
             // Make sure username/email aren't already taken by someone else
             $check = $conn->prepare("SELECT id FROM users WHERE (email = ? OR username = ?) AND id != ? LIMIT 1");
@@ -495,6 +501,17 @@ $current = basename($_SERVER['PHP_SELF']);
                                value="<?= htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                 </div>
+
+                <?php if ($has_password): ?>
+                    <div class="form-group">
+                        <label class="form-label" for="email_password">Current Password</label>
+                        <div class="input-icon-group">
+                            <i class="fas fa-lock" aria-hidden="true"></i>
+                            <input type="password" id="email_password" name="current_password" autocomplete="current-password">
+                        </div>
+                        <span class="form-hint">Only needed when you change your email.</span>
+                    </div>
+                <?php endif; ?>
 
                 <button type="submit" class="btn btn-primary btn-block">
                     <i class="fas fa-floppy-disk" style="margin-right:6px;" aria-hidden="true"></i>

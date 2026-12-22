@@ -45,3 +45,17 @@ function balance_payable(array $b): bool {
         && booking_balance_due($b) > 0
         && balance_window_open($b['event_date'] ?? null);
 }
+
+/**
+ * The booking that already uses this payment reference number, or null.
+ * $column is where the number is about to be saved, so that the same booking
+ * can send the same payment again after a rejection.
+ */
+function reference_used_by(mysqli $conn, string $reference, int $bookingId, string $column): ?int {
+    $other = $column === 'reference_number' ? 'balance_reference_number' : 'reference_number';
+    $stmt = $conn->prepare("SELECT id FROM bookings WHERE (id != ? AND $column = ?) OR $other = ? ORDER BY id LIMIT 1");
+    $stmt->bind_param('iss', $bookingId, $reference, $reference);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    return $row ? (int) $row['id'] : null;
+}

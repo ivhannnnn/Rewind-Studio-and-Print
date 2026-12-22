@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/session_boot.php';
 include("db.php");
+require_once __DIR__ . '/admin_session.php';
 require_once __DIR__ . '/downpayment_helpers.php';
 require_once __DIR__ . '/reschedule_helpers.php';
 
@@ -61,14 +62,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
-    /* Cancel only works on Approved / Confirmed bookings. The down payment
+    /* Each action only works on the status its button is shown for. A page left
+       open must not bring back a booking that was cancelled in the meantime,
+       because its date may belong to someone else by now.
+       Cancel only works on Approved / Confirmed bookings. The down payment
        is NON-REFUNDABLE: payment_status is left untouched, so a verified
        down payment stays recorded in the Sales Report. */
     $map = [
-        'approve' => "UPDATE bookings SET status='Approved', approved_at=NOW() WHERE id=?",
-        'reject'  => "UPDATE bookings SET status='Rejected'                          WHERE id=?",
-        'confirm' => "UPDATE bookings SET status='Confirmed'                         WHERE id=?",
-        'finish'  => "UPDATE bookings SET status='Completed', completed_at=NOW()     WHERE id=?",
+        'approve' => "UPDATE bookings SET status='Approved', approved_at=NOW() WHERE id=? AND status='Pending'",
+        'reject'  => "UPDATE bookings SET status='Rejected'                    WHERE id=? AND status='Pending'",
+        'confirm' => "UPDATE bookings SET status='Confirmed'                   WHERE id=? AND status='Approved'",
+        'finish'  => "UPDATE bookings SET status='Completed', completed_at=NOW() WHERE id=? AND status='Confirmed'",
         'cancel'  => "UPDATE bookings SET status='Cancelled' WHERE id=? AND status IN ('Approved','Confirmed')",
     ];
 
@@ -87,9 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     /* Rotate token after every action */
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
 
-    if ($action === 'cancel' && $stmt->affected_rows === 0) {
+    if ($stmt->affected_rows === 0) {
         $_SESSION['msg'] = ['type' => 'error',
-            'text' => 'Booking #' . $id . ' could not be cancelled. Only Approved or Confirmed bookings can be cancelled.'];
+            'text' => 'Booking #' . $id . ' was not changed, because its status changed after you opened the page. Please check it again below.'];
     } else {
         $_SESSION['msg'] = ['type' => 'success',
             'text' => 'Booking #' . $id . ' updated to ' . $labels[$action] . '.'];

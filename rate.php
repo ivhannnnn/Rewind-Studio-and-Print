@@ -74,6 +74,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_review'])) {
     }
 
     if (empty($errors)) {
+        // One at a time, so sending the form twice at once saves one review.
+        $lock = $conn->prepare("SELECT GET_LOCK(CONCAT('review_', ?), 10)");
+        $lock->bind_param("i", $booking_id);
+        $lock->execute();
+        $got_lock = (int) $lock->get_result()->fetch_row()[0];
+        $check->execute();
+        if (!$got_lock || $check->get_result()->num_rows > 0) {
+            header("Location: booking_status.php");
+            exit();
+        }
+
         $stmt = $conn->prepare("
             INSERT INTO reviews (user_id, booking_id, rating, feedback)
             VALUES (?, ?, ?, ?)
