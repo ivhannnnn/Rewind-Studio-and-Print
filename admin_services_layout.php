@@ -140,6 +140,9 @@ function svc_admin_page_start(string $title, string $eyebrow = 'Manage', string 
         .sv-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .3s var(--ease-out), visibility .3s; }
         .sv-body > div { min-height: 0; overflow: hidden; }
         .sv-section.open .sv-body { grid-template-rows: 1fr; visibility: visible; }
+        form > .sv-section { margin-bottom: 18px; }
+        form > .sv-section .sv-body > div { margin: 0 -12px; padding: 0 12px; }   /* room for the row highlight */
+        .sv-section:not(.changed) .sv-changed { display: none; }
         @media (prefers-reduced-motion: reduce) { .sv-section .sv-card-head, .sv-toggle i, .sv-body { transition: none; } }
 
         /* Chips */
@@ -250,6 +253,7 @@ function svc_admin_page_start(string $title, string $eyebrow = 'Manage', string 
             .sv-card, .sv-intro, .sv-form-actions, .sv-tabs h2 { background: rgba(255,255,255,.92); }
         }
     </style>
+    <noscript><style>.sv-body { grid-template-rows: 1fr; visibility: visible; }</style></noscript>
 </head>
 <body>
 
@@ -317,6 +321,46 @@ function svc_admin_page_start(string $title, string $eyebrow = 'Manage', string 
             </div>
         <?php endif; ?>
     <?php
+}
+
+/**
+ * Script for the drop-down sections (.sv-section) on the Services and Pricing
+ * pages. Saving or moving something reloads the page, so the open sections
+ * are remembered for this browser tab.
+ */
+function svc_sections_js(): string
+{
+    return <<<'JS'
+(() => {
+    const KEY = 'sv_open:' + location.pathname, SKIP = 'sv_skip_anchor';
+    const read = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+    const save = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
+    const sections = [...document.querySelectorAll('.sv-section')];
+    const setOpen = (sec, open) => {
+        sec.classList.toggle('open', open);
+        sec.querySelector('.sv-toggle').setAttribute('aria-expanded', open);
+    };
+    const remember = () => save(KEY, sections.filter((s) => s.classList.contains('open')).map((s) => s.id).join(' '));
+
+    const open = (read(KEY) || '').split(' ');
+    // Coming back from adding or editing a service: open its section. Not after
+    // moving or hiding a whole section, which should stay as it was.
+    if (read(SKIP) !== '1') open.push(location.hash.slice(1));
+    save(SKIP, '');
+
+    sections.forEach((sec) => {
+        const head = sec.querySelector('.sv-card-head');
+        setOpen(sec, open.includes(sec.id));
+        head.addEventListener('click', (e) => {
+            if (e.target.closest('.sv-actions')) return;
+            setOpen(sec, !sec.classList.contains('open'));
+            remember();
+        });
+        head.addEventListener('submit', () => save(SKIP, '1'));
+    });
+    remember();
+})();
+JS;
 }
 
 function svc_admin_page_end(string $extraJs = ''): void
