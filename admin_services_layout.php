@@ -129,6 +129,19 @@ function svc_admin_page_start(string $title, string $eyebrow = 'Manage', string 
         .sv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--glass-border, rgba(10,10,10,.12)); }
         .sv-sub { color: var(--text-tertiary, #55555a); font-size: .78rem; margin-top: 2px; }
 
+        /* Drop-down sections (admin_services.php) */
+        .sv-section { margin-bottom: -10px; }
+        .sv-section .sv-card-head { cursor: pointer; margin-bottom: 0; padding-bottom: 0; border-bottom-color: transparent; transition: padding .3s var(--ease-out), margin .3s var(--ease-out), border-color .3s var(--ease-out); }
+        .sv-section.open .sv-card-head { margin-bottom: 12px; padding-bottom: 12px; border-bottom-color: var(--glass-border, rgba(10,10,10,.12)); }
+        .sv-toggle { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+        .sv-toggle i { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; background: rgba(255,255,255,.6); border: 1px solid var(--glass-border); transition: transform .3s var(--ease-out); }
+        .sv-section.open .sv-toggle i { transform: rotate(180deg); }
+        .sv-section .sv-card-head .sv-sub { margin-left: 38px; }
+        .sv-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .3s var(--ease-out), visibility .3s; }
+        .sv-body > div { min-height: 0; overflow: hidden; }
+        .sv-section.open .sv-body { grid-template-rows: 1fr; visibility: visible; }
+        @media (prefers-reduced-motion: reduce) { .sv-section .sv-card-head, .sv-toggle i, .sv-body { transition: none; } }
+
         /* Chips */
         .sv-chip { display: inline-flex; align-items: center; font-size: .68rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; padding: 3px 10px; border-radius: var(--radius-pill, 999px); border: 1px solid var(--glass-border); color: #2b2b2b; background: rgba(255,255,255,.7); backdrop-filter: blur(6px); margin-left: 4px; vertical-align: middle; white-space: nowrap; }
         .sv-chip.warn { border-color: rgba(180,83,9,.3);  color: var(--warning, #b45309); background: var(--warning-bg, #fef3e2); }

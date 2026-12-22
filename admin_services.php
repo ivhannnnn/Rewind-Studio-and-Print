@@ -202,11 +202,15 @@ svc_admin_page_start('Services', 'Manage', 'services');
         $items  = $bySection[$sec['id']] ?? [];
         $anchor = 'sec-' . $sec['id'];
     ?>
-    <section class="sv-card<?= $sec['is_active'] ? '' : ' dim' ?>" id="<?= $anchor ?>">
+    <section class="sv-card sv-section<?= $sec['is_active'] ? '' : ' dim' ?>" id="<?= $anchor ?>">
         <div class="sv-card-head">
             <div>
                 <h2>
-                    <?= svc_e($sec['title']) ?>
+                    <button type="button" class="sv-toggle" aria-expanded="false" aria-controls="<?= $anchor ?>-list">
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        <?= svc_e($sec['title']) ?>
+                    </button>
+                    <span class="sv-chip"><?= count($items) ?> service<?= count($items) === 1 ? '' : 's' ?></span>
                     <?php if (!$sec['is_active']): ?><span class="sv-chip off">Hidden section</span><?php endif; ?>
                     <?php if ($cat === 'event' && trim((string) $sec['group_title']) !== ''): ?>
                         <span class="sv-chip">in “<?= svc_e($sec['group_title']) ?>”</span>
@@ -224,6 +228,7 @@ svc_admin_page_start('Services', 'Manage', 'services');
             </div>
         </div>
 
+        <div class="sv-body" id="<?= $anchor ?>-list"><div>
         <?php if (!$items): ?>
             <p class="sv-empty">No services in this section<?= $sec['is_active'] ? ' — it won’t show on the Services page until you add one' : '' ?>.</p>
         <?php else: ?>
@@ -264,8 +269,43 @@ svc_admin_page_start('Services', 'Manage', 'services');
             </tbody>
         </table>
         <?php endif; ?>
+        </div></div>
     </section>
     <?php endforeach; ?>
 <?php endforeach; ?>
 
-<?php svc_admin_page_end(); ?>
+<noscript><style>.sv-body { grid-template-rows: 1fr; visibility: visible; }</style></noscript>
+<?php
+/* Drop-down sections. The buttons in a section reload the page, so the open
+   sections are remembered for this browser tab. */
+svc_admin_page_end(<<<'JS'
+(() => {
+    const KEY = 'sv_open_sections', SKIP = 'sv_skip_anchor';
+    const read = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+    const save = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
+    const sections = [...document.querySelectorAll('.sv-section')];
+    const setOpen = (sec, open) => {
+        sec.classList.toggle('open', open);
+        sec.querySelector('.sv-toggle').setAttribute('aria-expanded', open);
+    };
+    const remember = () => save(KEY, sections.filter((s) => s.classList.contains('open')).map((s) => s.id).join(' '));
+
+    const open = (read(KEY) || '').split(' ');
+    // Coming back from adding or editing a service: open its section. Not after
+    // moving or hiding a whole section, which should stay as it was.
+    if (read(SKIP) !== '1') open.push(location.hash.slice(1));
+    save(SKIP, '');
+
+    sections.forEach((sec) => {
+        const head = sec.querySelector('.sv-card-head');
+        setOpen(sec, open.includes(sec.id));
+        head.addEventListener('click', (e) => {
+            if (e.target.closest('.sv-actions')) return;
+            setOpen(sec, !sec.classList.contains('open'));
+            remember();
+        });
+        head.addEventListener('submit', () => save(SKIP, '1'));
+    });
+    remember();
+})();
+JS); ?>

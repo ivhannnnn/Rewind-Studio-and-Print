@@ -73,3 +73,4 @@ if ! php tests/integration.php "$app" "http://127.0.0.1:$port"; then
   tail -40 "$work/server.log"
   exit 1
 fi
+  
