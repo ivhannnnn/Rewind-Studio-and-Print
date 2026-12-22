@@ -270,6 +270,18 @@ img { display: block; max-width: 100%; }
 .danger-text p        { font-size: 0.85rem; color: #000000; }
 .danger-text strong   { color: #000000; }
 
+.danger-inner form { display: flex; flex-wrap: wrap; gap: 10px; }
+.danger-confirm {
+    width: 140px;
+    padding: 10px 12px;
+    border: 1px solid #000000;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #000000;
+    font: inherit;
+    font-size: 0.85rem;
+}
+
 .btn-danger {
     display: inline-flex;
     align-items: center;

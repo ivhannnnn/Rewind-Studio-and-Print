@@ -141,6 +141,11 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
             header("Location: book.php?service=" . urlencode($service_name));
             exit();
         }
+        if ($family_count > PRICING_MAX_PAX) {
+            $_SESSION['booking_error'] = "❌ Studio bookings are for up to " . PRICING_MAX_PAX . " people. Please message us for a bigger group.";
+            header("Location: book.php?service=" . urlencode($service_name));
+            exit();
+        }
         $celebrant_birthday = trim($_POST['celebrant_birthday'] ?? '') ?: null;
         $theme              = trim($_POST['theme'] ?? '');
         $location           = trim($_POST['location'] ?? '');
