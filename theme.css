@@ -817,7 +817,6 @@ hr, .divider {
     width: 260px;
   }
   .sidebar.open {
-    background: rgba(255, 255, 255, 0.8);   /* it covers the page here */
     transform: translateX(0);
     box-shadow: var(--shadow-lg);
   }
@@ -827,6 +826,70 @@ hr, .divider {
 }
 @media (max-width: 480px) {
   .admin-chip span { display: none; }
+}
+
+/* ---------- Side menu on phones: a slim strip ----------
+   Each icon has its small name under it. The page moves aside for the strip,
+   so nothing gets covered and the menu button can close it again.
+   "aside" makes these win over the older menu rules in the admin styles. */
+@media screen and (max-width: 768px) {
+  aside.sidebar {
+    width: 76px;
+    height: 100dvh;                          /* the part above the browser's own bar */
+    padding: 14px 6px;
+    background: rgba(255, 255, 255, 0.4);    /* the photo stays visible behind it */
+    scrollbar-width: none;
+    visibility: hidden;                      /* closed: not reachable by keyboard */
+    transition: transform 0.28s ease, visibility 0s 0.28s;
+  }
+  aside.sidebar.open {
+    visibility: visible;
+    box-shadow: none;
+    transition: transform 0.28s ease;
+  }
+  .main { transition: margin-left 0.28s ease; }
+  aside.sidebar.open ~ .main { margin-left: 76px; padding-left: 12px; padding-right: 12px; }
+  /* let wide boxes shrink, so the page does not slide sideways */
+  aside.sidebar.open ~ .main :is(.form-group, .contact-card, .sv-money, input, select, textarea) { min-width: 0; overflow-wrap: anywhere; }
+  aside.sidebar.open ~ .main .features-grid { grid-template-columns: 1fr; }
+  aside.sidebar.open ~ .main .booking-shell { flex-wrap: nowrap; }
+  aside.sidebar.open ~ .main :is(.booking-card, .calendar-card) { padding-left: 14px; padding-right: 14px; }
+  aside.sidebar.open ~ .main .sv-chip { white-space: normal; }
+  aside.sidebar.open ~ .main .sv-rate-row { grid-template-columns: 1fr !important; }   /* the page sets its own columns */
+  .topbar { flex-wrap: wrap; }
+  .topbar-left { flex: 1 1 0; min-width: min-content; }   /* long buttons go under the title, not over it */
+  .topbar > :last-child:not(.topbar-left) { margin-left: auto; }
+  .sidebar-toggle { flex-shrink: 0; }
+
+  aside.sidebar .brand { padding: 0; margin-bottom: 12px; background: none; border: none; }
+  aside.sidebar .brand img { width: 44px; height: 44px; margin-bottom: 0; }
+  aside.sidebar .brand h2,
+  aside.sidebar .brand span { display: none; }
+
+  aside.sidebar nav { gap: 5px; }
+  aside.sidebar nav a {
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 7px 2px;
+    font-size: 0.64rem;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-align: center;
+  }
+  aside.sidebar nav a.active { font-weight: 600; }
+  aside.sidebar nav a > span:not(.badge) { max-width: 100%; overflow-wrap: break-word; }
+  aside.sidebar nav a .badge {               /* the unread number sits by the icon */
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    min-width: 17px;
+    height: 17px;
+    margin: 0;
+    padding: 0 4px;
+    font-size: 0.6rem;
+    line-height: 17px;
+  }
 }
 
 /* ---------- Side menu: icons only, slides open on hover ----------
