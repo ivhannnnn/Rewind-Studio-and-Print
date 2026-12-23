@@ -859,7 +859,20 @@ hr, .divider {
   .topbar { flex-wrap: wrap; }
   .topbar-left { flex: 1 1 0; min-width: min-content; }   /* long buttons go under the title, not over it */
   .topbar > :last-child:not(.topbar-left) { margin-left: auto; }
-  .sidebar-toggle { flex-shrink: 0; }
+  /* the menu button floats: it stays on screen while the page scrolls */
+  .topbar-left > .sidebar-toggle {
+    position: fixed;
+    top: 18px;
+    left: 18px;
+    z-index: 250;                            /* over the page, under the menu and pop-ups */
+    width: 42px;
+    height: 42px;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: var(--shadow-md);
+    transition: left 0.28s ease;
+  }
+  aside.sidebar.open ~ .main .sidebar-toggle { left: 88px; }
+  .topbar-left:has(> .sidebar-toggle) { padding-left: 56px; min-height: 42px; }   /* its place beside the title */
 
   aside.sidebar .brand { padding: 0; margin-bottom: 12px; background: none; border: none; }
   aside.sidebar .brand img { width: 44px; height: 44px; margin-bottom: 0; }
