@@ -15,13 +15,13 @@ if (empty($_SESSION['admin_csrf'])) {
 }
 
 /* ── Danger: clear all data ───────────────────────────────────────────────
-   Only for leftovers and test data: never while a booking is still active
-   or has a payment, because there is no undo. */
-$bookings_to_keep = (int) $conn->query("
-    SELECT COUNT(*) FROM bookings
-    WHERE  status IN ('Pending', 'Approved', 'Confirmed')
-    OR     LOWER(TRIM(payment_status)) IN ('paid', 'pending verification')
-")->fetch_row()[0];
+   Never while a booking is still active, because there is no undo. Finished
+   bookings with a payment only get a warning. */
+[$active_bookings, $payment_records] = array_map('intval', $conn->query("
+    SELECT COUNT(CASE WHEN status IN ('Pending', 'Approved', 'Confirmed') THEN 1 END),
+           COUNT(CASE WHEN payment_status IN ('Paid', 'Pending Verification') THEN 1 END)
+    FROM   bookings
+")->fetch_row());
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clear_all'])) {
 
     /* CSRF check */
@@ -34,9 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clear_all'])) {
     /* Rotate token after use */
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
 
-    if ($bookings_to_keep > 0 || ($_POST['confirm_text'] ?? '') !== 'DELETE') {
-        $_SESSION['msg'] = ['type' => 'error', 'text' => $bookings_to_keep > 0
-            ? 'Nothing was deleted: there are bookings that are active or have a payment.'
+    if ($active_bookings > 0 || ($_POST['confirm_text'] ?? '') !== 'DELETE') {
+        $_SESSION['msg'] = ['type' => 'error', 'text' => $active_bookings > 0
+            ? 'Nothing was deleted: there are bookings that are still active.'
             : 'Nothing was deleted. Type DELETE in capital letters to confirm.'];
         header("Location: admin_dashboard.php");
         exit();
@@ -301,11 +301,13 @@ include __DIR__ . "/notify_counts.php";
                         Danger Zone
                     </h2>
                     <p>Permanently deletes <strong>all bookings and messages</strong>. This cannot be undone.</p>
-                    <?php if ($bookings_to_keep > 0): ?>
-                    <p>Turned off now: <?= $bookings_to_keep ?> booking<?= $bookings_to_keep === 1 ? ' is' : 's are' ?> active or paid.</p>
+                    <?php if ($active_bookings > 0): ?>
+                    <p>Turned off now: <?= $active_bookings ?> booking<?= $active_bookings === 1 ? ' is' : 's are' ?> still pending, approved or confirmed.</p>
+                    <?php elseif ($payment_records > 0): ?>
+                    <p><strong><?= $payment_records ?> booking<?= $payment_records === 1 ? ' has' : 's have' ?> a payment record</strong>, which will be deleted too. Save your Sales Report first.</p>
                     <?php endif; ?>
                 </div>
-                <?php if ($bookings_to_keep === 0): ?>
+                <?php if ($active_bookings === 0): ?>
                 <form method="POST"
                       onsubmit="return confirm('Delete ALL bookings and messages permanently?\n\nThis action cannot be undone.')">
                     <input type="hidden" name="csrf_token"

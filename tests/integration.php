@@ -474,22 +474,26 @@ test('changing the password cancels an old reset link', function () use ($conn, 
 });
 
 // ── Fourth round, December 2026 ────────────────────────────────────────────
-test('clearing all data needs the word DELETE and no active or paid booking', function () use ($conn, $book, $boss) {
+test('clearing all data needs the word DELETE and no active booking', function () use ($conn, $book, $boss) {
     $conn->query('DELETE FROM bookings');
     $b = $boss();
-    // The token comes from another page: the button itself is hidden while there is a booking to keep.
+    // The token comes from another page: the button itself is hidden while a booking is active.
     $clear = function (?string $word) use ($b, $conn): int {
         $b('admin_dashboard.php', ['clear_all' => 1] + ($word === null ? [] : ['confirm_text' => $word]), 'admin_pricing.php');
         return $conn->query('SELECT id FROM bookings')->num_rows;
     };
-    foreach ([['Pending', 'Unpaid'], ['Approved', 'Unpaid'], ['Confirmed', 'Paid'], ['Completed', 'Paid'], ['Cancelled', 'Pending Verification']] as [$status, $paid]) {
+    foreach ([['Pending', 'Unpaid'], ['Approved', 'Unpaid'], ['Confirmed', 'Paid']] as [$status, $paid]) {
         $conn->query('DELETE FROM bookings');
         $book(['status' => $status, 'payment_status' => $paid]);
         same(1, $clear('DELETE'), "$status / $paid");
         same(false, str_contains($b('admin_dashboard.php')[1], 'name="clear_all"'), 'no button');
     }
-    $conn->query("UPDATE bookings SET payment_status = 'Unpaid'");
-    same([1, 1, 0], [$clear(null), $clear('delete'), $clear('DELETE')], 'only cancelled and unpaid');
+    foreach ([['Completed', 'Paid'], ['Cancelled', 'Pending Verification'], ['Rejected', 'Unpaid']] as [$status, $paid]) {
+        $conn->query('DELETE FROM bookings');
+        $book(['status' => $status, 'payment_status' => $paid]);
+        same($paid !== 'Unpaid', str_contains($b('admin_dashboard.php')[1], 'has a payment record'), "$status / $paid: payment warning");
+        same([1, 1, 0], [$clear(null), $clear('delete'), $clear('DELETE')], "$status / $paid");
+    }
 });
 test('5 wrong passwords in the profile, however often someone logs in', function () use ($conn, $member) {
     $login = $member(920, 'guessed');
